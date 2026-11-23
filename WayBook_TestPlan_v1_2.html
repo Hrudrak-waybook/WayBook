@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WayBook — Test Plan v1.2</title>
+<style>
+:root{
+  --hdr:#1B4D7C; --app:#1E659B; --ink:#1c2733; --muted:#5a6b7b;
+  --line:#d6dee6; --bg:#ffffff; --panel:#f4f7fa;
+  --teal:#0f766e; --tealbg:#e6f4f2;
+  --amber:#8a6100; --amberbg:#fdf3dc;
+  --rose:#9b1c31; --rosebg:#fdeaee;
+  --violet:#5b3a9b; --violetbg:#efeafb;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:var(--ink);background:var(--bg);}
+a{color:var(--app);}
+.wrap{display:flex;align-items:flex-start;}
+nav.toc{width:290px;flex:0 0 290px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:22px 18px 40px;}
+nav.toc h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;}
+nav.toc a{display:block;padding:5px 8px;border-radius:4px;text-decoration:none;color:var(--ink);font-size:13.5px;}
+nav.toc a:hover{background:#e4ebf2;}
+nav.toc a.grp{margin-top:14px;font-weight:700;color:var(--hdr);font-size:12px;letter-spacing:.05em;text-transform:uppercase;}
+main{flex:1;min-width:0;padding:0 46px 90px;max-width:1000px;}
+header.mast{background:var(--hdr);color:#fff;margin:0 -46px 30px;padding:30px 46px 26px;}
+header.mast h1{margin:0 0 6px;font-size:26px;line-height:1.25;}
+header.mast .role{display:inline-block;background:#fff;color:var(--hdr);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:3px 11px;border-radius:12px;margin-bottom:12px;}
+header.mast p{margin:0;opacity:.9;font-size:14px;}
+.progress{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);margin:0 -46px 26px;padding:12px 46px;display:flex;align-items:center;gap:14px;}
+.bar{flex:1;height:9px;background:#e3eaf1;border-radius:6px;overflow:hidden;}
+.fill{height:100%;width:0;background:var(--app);transition:width .2s;}
+.plabel{font-size:12.5px;color:var(--muted);white-space:nowrap;}
+.progress button{font-size:12px;padding:5px 11px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;color:var(--muted);}
+section{margin:0 0 44px;scroll-margin-top:80px;}
+h2.sec{font-size:20px;margin:0 0 4px;color:var(--hdr);border-bottom:2px solid var(--line);padding-bottom:8px;}
+h3{font-size:16px;margin:26px 0 8px;}
+.lede{color:var(--muted);margin:6px 0 18px;font-size:14.5px;}
+.explain{background:var(--panel);border-left:4px solid var(--app);padding:14px 18px;margin:16px 0;border-radius:0 5px 5px 0;}
+.explain .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--app);font-weight:700;margin-bottom:5px;}
+.explain p{margin:0 0 8px;} .explain p:last-child{margin-bottom:0;}
+.expect{background:var(--tealbg);border:1px solid #b9ddd8;border-left:4px solid var(--teal);padding:13px 17px;margin:14px 0;border-radius:0 5px 5px 0;}
+.expect .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--teal);font-weight:700;margin-bottom:5px;}
+.expect ul{margin:6px 0 0 18px;padding:0;} .expect li{margin:3px 0;}
+.warn{background:var(--amberbg);border:1px solid #e8d59b;border-left:4px solid var(--amber);padding:13px 17px;margin:14px 0;border-radius:0 5px 5px 0;}
+.warn .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);font-weight:700;margin-bottom:5px;}
+.warn p{margin:0 0 8px;} .warn p:last-child{margin-bottom:0;}
+.stop{background:var(--rosebg);border:1px solid #eab8c2;border-left:4px solid var(--rose);padding:13px 17px;margin:14px 0;border-radius:0 5px 5px 0;}
+.stop .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--rose);font-weight:700;margin-bottom:5px;}
+.stop p{margin:0 0 8px;} .stop p:last-child{margin-bottom:0;}
+.hand{background:var(--violetbg);border:1px solid #cfc0ee;border-left:4px solid var(--violet);padding:13px 17px;margin:14px 0;border-radius:0 5px 5px 0;}
+.hand .t{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--violet);font-weight:700;margin-bottom:5px;}
+.hand p{margin:0 0 8px;} .hand p:last-child{margin-bottom:0;}
+.lit{background:var(--hdr);color:#fff;padding:1px 7px;border-radius:3px;font-family:Consolas,"Courier New",monospace;font-size:13px;white-space:nowrap;}
+.btn{background:var(--app);color:#fff;padding:2px 9px;border-radius:3px;font-weight:600;font-size:13.5px;white-space:nowrap;}
+.fld{background:#e7edf3;color:var(--hdr);padding:1px 6px;border-radius:3px;font-weight:600;font-size:13.5px;}
+.state{background:#fff;border:1.5px solid var(--app);color:var(--app);padding:1px 8px;border-radius:11px;font-weight:600;font-size:13px;white-space:nowrap;}
+.risk{background:#fff;border:1.5px solid var(--rose);color:var(--rose);padding:1px 9px;border-radius:11px;font-weight:700;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;margin-left:8px;vertical-align:middle;}
+pre{background:#16222c;color:#e6edf3;padding:12px 15px;border-radius:5px;overflow-x:auto;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.5;margin:12px 0;}
+pre code{color:#e6edf3;}
+.codewrap{position:relative;}
+.codewrap button.copy{position:absolute;top:8px;right:8px;font-size:11.5px;padding:3px 10px;border:1px solid #3d4f5d;background:#22303c;color:#cbd7e1;border-radius:4px;cursor:pointer;}
+.codewrap button.copy:hover{background:#2d3e4c;}
+ol.steps{list-style:none;counter-reset:s;margin:14px 0 0;padding:0;}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:26px 30px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid #eef2f6;align-items:start;}
+ol.steps>li:last-child{border-bottom:0;}
+ol.steps>li::before{content:counter(s);grid-column:2;background:#e7edf3;color:var(--hdr);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;margin-top:1px;}
+ol.steps>li .chk{grid-column:1;padding-top:3px;}
+ol.steps>li .bd{grid-column:3;}
+ol.steps input[type=checkbox]{width:17px;height:17px;cursor:pointer;}
+li.done .bd{color:var(--muted);}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px;}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top;}
+th{background:var(--panel);font-weight:700;color:var(--hdr);}
+.result{border:1px solid var(--line);border-radius:5px;padding:12px 15px;margin:16px 0 0;background:#fcfdfe;}
+.result .rt{font-weight:700;font-size:13px;color:var(--hdr);margin-bottom:8px;}
+.result label{margin-right:16px;font-size:14px;cursor:pointer;}
+.flavrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0;padding:7px 0;border-top:1px solid #eef2f6;}
+.flav{display:inline-block;width:66px;flex:0 0 66px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}
+.f-r{color:var(--app);} .f-c{color:var(--violet);}
+.badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:11px;vertical-align:middle;margin-left:8px;white-space:nowrap;}
+.b-b{background:var(--panel);color:var(--muted);border:1px solid var(--line);}
+.b-r{background:#fff;color:var(--app);border:1.5px solid var(--app);}
+.b-c{background:#fff;color:var(--violet);border:1.5px solid var(--violet);}
+.result textarea{width:100%;margin-top:9px;min-height:56px;border:1px solid var(--line);border-radius:4px;padding:8px;font-family:inherit;font-size:14px;resize:vertical;}
+@media print{
+  nav.toc,.progress,.codewrap button.copy{display:none !important;}
+  main{padding:0;max-width:none;}
+  header.mast{margin:0 0 20px;padding:20px;}
+  body{font-size:11.5pt;}
+  h2.sec{page-break-after:avoid;}
+  .expect,.explain,.warn,.stop,.hand,.result,pre{page-break-inside:avoid;}
+  ol.steps>li{page-break-inside:avoid;}
+  a{color:var(--ink);text-decoration:none;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <a class="grp">Getting started</a>
+  <a href="#s0">Before you begin</a>
+  <a href="#s1">What Retail changes</a>
+  <a href="#s2">What Classic changes</a>
+  <a class="grp">Foundation</a>
+  <a href="#t1">WB-1 · Addon loads clean</a>
+  <a href="#t2">WB-2 · Slash commands</a>
+  <a href="#t3">WB-3 · Key bindings</a>
+  <a href="#t4">WB-4 · Minimap button</a>
+  <a class="grp">Saving waypoints</a>
+  <a href="#t5">WB-5 · Add with no target</a>
+  <a href="#t6">WB-6 · Add from a target</a>
+  <a href="#t7">WB-7 · Auto-tagging</a>
+  <a href="#t8">WB-8 · Edit window</a>
+  <a href="#t9">WB-9 · Tags</a>
+  <a href="#t10">WB-10 · Delete</a>
+  <a class="grp">The list</a>
+  <a href="#t11">WB-11 · Columns</a>
+  <a href="#t12">WB-12 · Grouping</a>
+  <a href="#t13">WB-13 · Sorting</a>
+  <a href="#t14">WB-14 · Search</a>
+  <a href="#t15">WB-15 · Distance and Nearest</a>
+  <a class="grp">Arrow and arrival</a>
+  <a href="#t16">WB-16 · Arrow targeting</a>
+  <a href="#t17">WB-17 · Arrival tracking</a>
+  <a href="#t18">WB-18 · Clear arrow on login</a>
+  <a class="grp">Sharing and output</a>
+  <a href="#t19">WB-19 · Share window</a>
+  <a href="#t20">WB-20 · Export</a>
+  <a class="grp">Window behavior</a>
+  <a href="#t21">WB-21 · The text bar</a>
+  <a href="#t22">WB-22 · Geometry and font</a>
+  <a href="#t23">WB-23 · Colorblind palette</a>
+  <a class="grp">Durability</a>
+  <a href="#t24">WB-24 · Persistence</a>
+  <a href="#t25">WB-25 · Retail zone sweep</a>
+  <a href="#t26">WB-26 · Errors and combat</a>
+  <a href="#t28">WB-28 &middot; Transient waypoints</a>
+  <a class="grp">Map display</a>
+  <a href="#t27">WB-27 · WayBook's map icons</a>
+  <a class="grp">Window and tabs</a>
+  <a href="#t29">WB-29 &middot; The tab strip</a>
+  <a href="#t30">WB-30 &middot; Resizing</a>
+  <a href="#t31">WB-31 &middot; Reopening state</a>
+  <a class="grp">Wrap-up</a>
+  <a href="#issues">Issue log</a>
+  <a href="#signoff">Sign-off</a>
+</nav>
+
+<main>
+
+<header class="mast">
+  <div class="role">Retail 12.1.0 · MoP Classic 5.5.4</div>
+  <h1>WayBook — Test Plan</h1>
+  <p>Version 1.2 &nbsp;·&nbsp; WayBook 1.26.27 &nbsp;·&nbsp; One pass per flavor &nbsp;·&nbsp; Requires TomTom</p>
+</header>
+
+<div class="progress">
+  <span class="plabel" id="plabel">0 / 0 steps</span>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <button onclick="resetAll()">Reset</button>
+</div>
+
+<section id="s0">
+  <h2 class="sec">Before you begin</h2>
+  <p class="lede">Read this page once before you start. Two minutes here saves re-running tests later.</p>
+
+  <div class="explain">
+    <div class="t">How to use this plan</div>
+    <p>Work top to bottom. Later tests reuse waypoints created in earlier ones, so don't skip ahead and don't delete anything until WB-10 tells you to.</p>
+    <p>Each test has the numbered steps and a green <strong>What you should see</strong> box. Compare what actually happened against that box, record Pass or Fail underneath, and write a note if anything looked off.</p>
+    <p>Tick the checkbox beside each step as you go. Progress is saved in this browser automatically.</p>
+    <p><strong>Run it once per flavor.</strong> Every test records Retail and Classic separately, because a pass on one says nothing about the other. Mark <strong>N/A</strong> on the row that doesn't apply when a test carries a <span class="badge b-r">Retail only</span> badge. The step checkboxes are shared across both runs — they track "have I done this", not "on which client".</p>
+  </div>
+
+  <div class="stop">
+    <div class="t">Three tests carry known Retail risk</div>
+    <p>WB-7, WB-15 and WB-25 exercise the parts of WayBook that make the most assumptions about the client. They are marked with a red <span class="risk">Retail risk</span> badge. A failure there is the expected kind of Retail breakage, not a surprise — capture the detail carefully.</p>
+    <p>WB-7 has already been partly run. The tooltip scan works; a quest name leaking into the faction tag was found and fixed on 2026-08-15. Its steps now cover that fix too.</p>
+    <p><strong>The interface changed substantially on 2026-08-15.</strong> The separate Options window is gone and its contents are now four tabs below the main window: List, Options, Sort/Auto-Tag and Display. The window is resizable, it always reopens on List, and the Display tab carries a live preview of both size sliders. WB-29, WB-30 and WB-31 cover that work, and every earlier test that used to say "open Options" now names a tab instead.</p>
+  </div>
+
+  <h3>What you need before starting</h3>
+  <table>
+    <tr><th style="width:32%">Item</th><th>Detail</th></tr>
+    <tr><td>Addons installed</td><td><span class="lit">TomTom</span> and <span class="lit">WayBook</span>, both in <span class="lit">_retail_\Interface\AddOns\</span>, both enabled.</td></tr>
+    <tr><td>A test character</td><td>Any level. A character that can fly and take portals makes WB-15 and WB-25 much faster.</td></tr>
+    <tr><td>A clean book</td><td>WayBook saves per character. Use a character that has never run WayBook so you start from an empty list.</td></tr>
+    <tr><td>Error display on</td><td>Run <span class="lit">/console scriptErrors 1</span> before you start. Without it, Lua errors fail silently and you will chase ghosts.</td></tr>
+    <tr><td>Time</td><td>About 90 minutes for the full sweep, less if you skip WB-25.</td></tr>
+  </table>
+
+  <div class="warn">
+    <div class="t">Report anything that surprises you</div>
+    <p>You are not only checking the listed steps. A label that reads wrong, a badge in an odd place, a column that doesn't line up — write it down. Confusion is a finding.</p>
+  </div>
+</section>
+
+<section id="s1">
+  <h2 class="sec">What Retail changes</h2>
+  <p class="lede">WayBook was written and tested against Mists of Pandaria Classic. These are the places where Retail is meaningfully different, and why certain tests exist.</p>
+
+  <table>
+    <tr><th style="width:26%">Area</th><th style="width:37%">What WayBook does</th><th>Why Retail could differ</th></tr>
+    <tr><td>Position and zone names</td><td>Asks TomTom for the player position, and HereBeDragons for the zone name.</td><td>Both ship inside TomTom's Retail build, so this is low risk. Retail simply has far more maps.</td></tr>
+    <tr><td>NPC tooltip scanning</td><td>Builds a hidden <span class="lit">GameTooltip</span>, calls <span class="lit">SetUnit("target")</span>, then reads the lines back through global <span class="lit">TextLeft</span> font strings.</td><td>Confirmed working on 12.1.0, contrary to the original worry that Retail's tooltip pipeline would return empty lines. What Retail does add is quest tracking lines in the slot the faction reads from. Drives WB-7.</td></tr>
+    <tr><td>Distance</td><td>Uses <span class="lit">UnitPosition</span> once a second while the window is open.</td><td>Retail returns nothing in instances and across continents, and has far more map types where it can come back empty. Drives WB-15.</td></tr>
+    <tr><td>Search box</td><td>Uses the stock <span class="lit">SearchBoxTemplate</span>.</td><td>Present on Retail, but the placeholder property has moved before. Drives WB-14.</td></tr>
+    <tr><td>Transient waypoints</td><td>Skips any waypoint created with <span class="lit">persistent = false</span>, so the list only holds places you chose to keep.</td><td>Retail’s TomTom adds quest-objective waypoints of its own, which would otherwise fill the list and vanish again. Drives WB-28.</td></tr>
+  </table>
+
+  <div class="hand">
+    <div class="t">One thing that is absent by design, not broken</div>
+    <p><strong>No addon compartment entry.</strong> WayBook doesn't declare an <span class="lit">AddonCompartmentFunc</span>, so it won't appear in the addon menu at the top of the Retail minimap. The minimap button in WB-4 is the intended access point. Log it as an enhancement if you want it, not as a defect.</p>
+  </div>
+</section>
+
+<section id="s2">
+  <h2 class="sec">What Classic changes</h2>
+  <p class="lede">WayBook was written against MoP Classic, so most of it is on home ground here. These are the places Classic behaves differently from Retail, and the reason a Classic pass is not just a formality.</p>
+
+  <table>
+    <tr><th style="width:26%">Area</th><th style="width:37%">What differs</th><th>Why it matters</th></tr>
+    <tr><td>Transient waypoints</td><td>TomTom’s own quest-objective integration is Retail-only.</td><td>Nothing here creates a transient waypoint on its own, so WB-28 makes one by hand to prove the filter works on this flavor too.</td></tr>
+    <tr><td>Addon list icon</td><td><span class="lit">## IconTexture</span> arrived in patch 10.2.6.</td><td>Confirmed working on MoP Classic 5.5.4 on 2026-08-15, so the directive was backported. Both flavors show the WayBook logo on the addon list.</td></tr>
+    <tr><td>NPC tooltips</td><td>MoP-era layout, and the auto-tag logic was written from it.</td><td>The structural read should be at its most reliable here. A failure on Classic is worse news than a failure on Retail.</td></tr>
+    <tr><td>Zones</td><td>Pandaria and the classic world, no Retail sub-map types.</td><td>WB-25's Retail sweep does not apply. Cover Pandaria, a capital, and an indoor multi-floor map instead.</td></tr>
+    <tr><td>Minimap</td><td>Different furniture around the ring.</td><td>The minimap button has more room here, so a Retail pass on WB-4 does not clear Classic or the reverse.</td></tr>
+  </table>
+
+  <div class="hand">
+    <div class="t">Changes made during Retail testing that Classic has never seen</div>
+    <p>Seven behavior changes landed on 2026-08-15 while testing Retail, all of them in shared code: automatic Quest tagging removed entirely, transient waypoints filtered out of the list, WayBook's own map art, quest names rejected as faction tags, player targets no longer auto-tagged, the Confirm deletions option, and the text bar becoming a click switch. None has been exercised on Classic. That is the point of this pass.</p>
+  </div>
+</section>
+
+<section id="t1">
+  <h2 class="sec">WB-1 · Addon loads clean <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the Retail TOC is picked up, the dependency resolves, and nothing errors at load.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Exit WoW completely if it is running. The addon list reads TOC metadata at launch only.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Launch Retail and stop at character select. Click <span class="btn">AddOns</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set the flavor dropdown to <span class="lit">All</span> and confirm <span class="lit">TomTom</span> and <span class="lit">WayBook</span> are both listed and both ticked.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Read WayBook's row: check the version, the author, and the icon.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log in and watch the chat frame for the first ten seconds.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and watch again.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>WayBook shows version <span class="lit">1.26.27</span>, author <span class="lit">Hrudrak</span>.</li>
+      <li>No "Out of date" flag and no yellow warning text on the row. Retail is interface <span class="lit">120100</span>, which <span class="lit">WayBook_Mainline.toc</span> declares.</li>
+      <li>The row shows the WayBook logo — a gold map pin over an open book — not a red question mark.</li>
+      <li>No Lua error window at login or after the reload.</li>
+      <li>Unticking TomTom and reloading makes WayBook report a missing dependency rather than erroring. Re-tick TomTom afterward.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t1-r"> Pass</label>
+      <label><input type="radio" name="r-t1-r"> Fail</label>
+      <label><input type="radio" name="r-t1-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t1-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t1-c"> Pass</label>
+      <label><input type="radio" name="r-t1-c"> Fail</label>
+      <label><input type="radio" name="r-t1-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t1-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t2">
+  <h2 class="sec">WB-2 · Slash commands <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove both command names and both argument forms reach the right window.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type <span class="lit">/waybook</span>. The main window should open.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type <span class="lit">/waybook</span> again. It should close.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type <span class="lit">/wb</span> and confirm it does the same thing.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type <span class="lit">/waybook options</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Switch back to the <span class="lit">List</span> tab, then type <span class="lit">/wb config</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type <span class="lit">/wb somethingnonsense</span> and see what it does.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Both <span class="lit">/waybook</span> and <span class="lit">/wb</span> toggle the main window, titled <span class="lit">WayBook</span>.</li>
+      <li>Both <span class="lit">options</span> and <span class="lit">config</span> open the window titled <span class="lit">WayBook Options</span>.</li>
+      <li>An unrecognized argument does something sensible and predictable rather than erroring.</li>
+      <li>Neither command collides with an existing Retail command or another addon's.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t2-r"> Pass</label>
+      <label><input type="radio" name="r-t2-r"> Fail</label>
+      <label><input type="radio" name="r-t2-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t2-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t2-c"> Pass</label>
+      <label><input type="radio" name="r-t2-c"> Fail</label>
+      <label><input type="radio" name="r-t2-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t2-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t3">
+  <h2 class="sec">WB-3 · Key bindings <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove <span class="lit">Bindings.xml</span> registered and all four actions are bindable and fire.</p>
+
+  <div class="explain">
+    <div class="t">Where they live</div>
+    <p>Escape → Options → Keybindings, then scroll to the <strong>AddOns</strong> section and find the <strong>WayBook</strong> header. None are bound by default.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open Keybindings and find the WayBook header.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm all four actions are listed by name: <span class="fld">Toggle waypoint list</span>, <span class="fld">Toggle options</span>, <span class="fld">Add waypoint</span>, <span class="fld">Clear the arrow</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Bind all four to keys you aren't otherwise using, then save.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press each of the four in turn and confirm it does what its name says.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With the main window open, hover the <span class="btn">Add Waypoint</span> button and read the tooltip's last line.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Unbind <span class="fld">Add waypoint</span>, then hover that button again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-bind it before moving on.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close Keybindings. Go to the <span class="lit">Options</span> tab and press <span class="btn">Open Key Bindings</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close whatever it opened and press the button a second time.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>All four appear under an <strong>AddOns → WayBook</strong> header with those exact readable names, not raw <span class="lit">WAYBOOK_</span> constants.</li>
+      <li>Each binding performs its action.</li>
+      <li>While bound, the button tooltip ends with <span class="lit">Bound to</span> and the key you chose.</li>
+      <li>Once unbound, the same tooltip reads <span class="lit">Not bound. Key Bindings, AddOns, WayBook.</span> — it updates live without a reload.</li>
+      <li><span class="btn">Open Key Bindings</span> opens the game's bindings panel. The two flavors take different routes: Retail goes through the Settings frame, Classic opens the standalone frame. Neither should throw.</li>
+      <li>If nothing opens, WayBook prints the manual path to chat rather than failing silently. Report that, since it means every route was refused.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t3-r"> Pass</label>
+      <label><input type="radio" name="r-t3-r"> Fail</label>
+      <label><input type="radio" name="r-t3-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t3-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t3-c"> Pass</label>
+      <label><input type="radio" name="r-t3-c"> Fail</label>
+      <label><input type="radio" name="r-t3-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t3-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t4">
+  <h2 class="sec">WB-4 · Minimap button <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the minimap icon draws, drags, and survives a reload on Retail's minimap, which is a different shape and size than Classic's.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go to the <span class="lit">Options</span> tab and confirm <span class="fld">Show minimap button</span> is ticked.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Find the WayBook icon on the minimap edge. Hover it and read the tooltip.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag it around the minimap edge to a different position.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and check where the icon ended up.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick <span class="fld">Show minimap button</span> and confirm the icon disappears immediately.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-tick it.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The icon sits cleanly on the minimap ring, not floating away from it or clipped underneath it.</li>
+      <li>It does not overlap Retail's own minimap furniture — the tracking button, the calendar, the addon compartment, the clock.</li>
+      <li>Left-click toggles the main window.</li>
+      <li>Dragging moves it around the ring and it stays where you dropped it after a reload.</li>
+      <li>The tick box hides and shows it with no reload needed.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t4-r"> Pass</label>
+      <label><input type="radio" name="r-t4-r"> Fail</label>
+      <label><input type="radio" name="r-t4-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t4-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t4-c"> Pass</label>
+      <label><input type="radio" name="r-t4-c"> Fail</label>
+      <label><input type="radio" name="r-t4-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t4-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t5">
+  <h2 class="sec">WB-5 · Add waypoint with no target <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the position read works on a Retail map and the naming prompt appears.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Stand somewhere recognizable in a current-expansion outdoor zone. Clear your target with Escape.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open WayBook. With an empty book, read the message shown where the list would be.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Add Waypoint</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">In the prompt, name it <span class="lit">Test One</span> and accept.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Compare the coordinates on the new row against the coordinates on your world map.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Compare the zone shown against the zone name on your world map.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Move about 100 yards and add a second one named <span class="lit">Test Two</span>.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The empty book reads <span class="lit">No waypoints saved. Press Add Waypoint to save one here.</span></li>
+      <li>The Edit prompt opens immediately on the new waypoint, pre-filled with <span class="lit">New waypoint</span>.</li>
+      <li>The saved coordinates match the map to within a tenth of a percent.</li>
+      <li>The zone reads the proper localized zone name — not <span class="lit">Map 2274</span> or similar. A row reading <span class="lit">Map</span> followed by a number means the name lookup failed and is a defect.</li>
+      <li>The new row flashes briefly so you can see where it landed.</li>
+      <li>Both waypoints appear in the list and in TomTom's own waypoint list.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t5-r"> Pass</label>
+      <label><input type="radio" name="r-t5-r"> Fail</label>
+      <label><input type="radio" name="r-t5-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t5-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t5-c"> Pass</label>
+      <label><input type="radio" name="r-t5-c"> Fail</label>
+      <label><input type="radio" name="r-t5-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t5-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t6">
+  <h2 class="sec">WB-6 · Add waypoint from a target <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the target's name becomes the label with no prompt.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Find a named, stationary NPC — an innkeeper, a flight master, a vendor.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Stand next to it and target it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Add Waypoint</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check the label on the new row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target a second NPC of a different kind and add that one too.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target another player, or your own character, and add a third. Check the tags on it.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The label is the NPC's exact name, taken automatically.</li>
+      <li>No naming prompt appears — that only happens with no target.</li>
+      <li>The crazy arrow does <strong>not</strong> grab the new waypoint, because you're already standing on it.</li>
+      <li>A player target takes the player's name as the label but picks up <strong>no tags at all</strong>. A player tooltip puts the guild where an NPC's title goes and the class where its faction goes, which used to produce a waypoint tagged with both. Fixed 2026-08-15; this step is the check.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t6-r"> Pass</label>
+      <label><input type="radio" name="r-t6-r"> Fail</label>
+      <label><input type="radio" name="r-t6-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t6-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t6-c"> Pass</label>
+      <label><input type="radio" name="r-t6-c"> Fail</label>
+      <label><input type="radio" name="r-t6-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t6-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t7">
+  <h2 class="sec">WB-7 · Auto-tagging from NPC data <span class="risk">Retail risk</span> <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: find out whether tooltip scanning survives Retail's tooltip system. This is the single most likely thing to be broken.</p>
+
+  <div class="explain">
+    <div class="t">The scan itself is confirmed working — 2026-08-15</div>
+    <p>The original worry here was that reading global font strings off a hidden scanning tooltip would return nothing on Retail. It doesn't. A probe against Quartermaster Richter came back with five populated lines, so profession and faction tagging both function.</p>
+    <p>What that probe did find was a quest name being tagged as a faction. A unit tooltip lists the quests that unit advances, and those lines sit straight after the level, which is exactly where the faction is read from. Fixed by rejecting any faction candidate that matches a title in your quest log. The steps below now test that fix as much as the scan.</p>
+  </div>
+
+  <div class="warn">
+    <div class="t">Watch for identity versus status</div>
+    <p>Anything in a tooltip that isn't part of who the NPC is should never become a tag. Quest names and threat percentages are both already rejected. If you see any other tag that came from a transient tooltip line — a buff, a status readout, an event banner — record the NPC and the exact tag, because each of those needs its own guard.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Sort/Auto-Tag</span> tab, confirm <span class="fld">Auto-tag NPCs</span> is ticked and all three sub-options — <span class="fld">Rare/Elite</span>, <span class="fld">Rep faction</span>, <span class="fld">Profession</span> — are ticked and not greyed.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target a <strong>flight master</strong> and press <span class="btn">Add Waypoint</span>. Note the tags applied.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target an <strong>innkeeper</strong> and add it. Note the tags.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target a <strong>faction quartermaster</strong> — one whose tooltip shows a reputation — and add it. Note the tags.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Find a <strong>rare elite</strong> mob and add it. Note the tags.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Accept a quest whose objective is to speak to a specific NPC. Target that NPC, confirm its tooltip is showing the quest, and add it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check that the quest name did <strong>not</strong> become a tag, and that the NPC's own title still did.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Target a <strong>player</strong> with a guild and add them. Confirm no tags at all are applied, whatever the three sub-options are set to.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick <span class="fld">Auto-tag NPCs</span> and confirm the three sub-options go flat grey and stop responding to clicks.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With auto-tagging off, add one more NPC and confirm it arrives untagged.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-tick <span class="fld">Auto-tag NPCs</span>.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The flight master arrives tagged <span class="lit">Flight Master</span>. The innkeeper arrives tagged <span class="lit">Innkeeper</span>.</li>
+      <li>The quartermaster arrives tagged both with its faction and with <span class="lit">Quartermaster</span>, with any leading <span class="lit">The</span> stripped from the faction name.</li>
+      <li>The rare elite arrives tagged <span class="lit">Rare</span>, <span class="lit">Elite</span>, or both.</li>
+      <li>An NPC that is a live quest objective picks up its title but <strong>not</strong> the quest name.</li>
+      <li>A player target picks up nothing — no guild, no class, no faction. The option is called Auto-tag <em>NPCs</em> and now behaves that way.</li>
+      <li>Tags applied this way can be removed by hand like any other, and nothing already in the book gets retagged.</li>
+      <li>Hovering a greyed sub-option explains <span class="lit">Off because Auto-tag NPCs is off.</span></li>
+    </ul>
+  </div>
+
+  <div class="explain">
+    <div class="t">Record this even if it passes</div>
+    <p>Write down each NPC you tried and the exact tags produced. If tags are wrong rather than missing — a title being read as a faction, or a stray word — that points at the parsing rather than the scan, and the two need different fixes.</p>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t7-r"> Pass</label>
+      <label><input type="radio" name="r-t7-r"> Fail</label>
+      <label><input type="radio" name="r-t7-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t7-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t7-c"> Pass</label>
+      <label><input type="radio" name="r-t7-c"> Fail</label>
+      <label><input type="radio" name="r-t7-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t7-c"> N/A</label>
+    </div>
+    <textarea placeholder="NPC tried → tags produced. Note which of Rare/Elite, Rep faction, Profession worked."></textarea>
+  </div>
+</section>
+
+<section id="t8">
+  <h2 class="sec">WB-8 · Edit window <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove right-click editing of label, note and coordinates all persist.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click the <span class="lit">Test One</span> row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm the window shows headings <span class="fld">Label:</span>, <span class="fld">Note:</span>, <span class="fld">Coordinates:</span> and <span class="fld">Tags:</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Change the label to <span class="lit">Renamed One</span> and confirm.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click it again and type a note: <span class="lit">this is a searchable note</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click it again and edit the coordinates by hand to a different valid pair in the same zone.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click the row and check where the arrow now points.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Try entering nonsense coordinates such as <span class="lit">999</span> and see what happens.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm the label, note and new coordinates all survived.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The rename shows in the list immediately.</li>
+      <li>A note indicator appears on the row once the note is saved.</li>
+      <li>Editing the coordinates moves the actual TomTom waypoint, and the arrow follows to the new spot.</li>
+      <li>Out-of-range coordinates are rejected or clamped, not accepted silently and not thrown as a Lua error.</li>
+      <li>Everything survives the reload.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t8-r"> Pass</label>
+      <label><input type="radio" name="r-t8-r"> Fail</label>
+      <label><input type="radio" name="r-t8-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t8-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t8-c"> Pass</label>
+      <label><input type="radio" name="r-t8-c"> Fail</label>
+      <label><input type="radio" name="r-t8-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t8-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t9">
+  <h2 class="sec">WB-9 · Tags <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove tags define, apply, dedupe case-insensitively, prune themselves, and drive the quest icon.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click any row and use <span class="fld">Define a new tag:</span> to create <span class="lit">Bank</span>. Press <span class="btn">Add</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Apply <span class="lit">Bank</span> to that waypoint and close the window.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On a second waypoint, try to define <span class="lit">bank</span> in lowercase.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Apply three tags to one waypoint: <span class="lit">Bank</span>, <span class="lit">Auctioneer</span> and <span class="lit">Quest</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close the edit window and look at that row in the list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Remove every tag from every waypoint that carries <span class="lit">Auctioneer</span>, then reopen the tag picker.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm the remaining tags survived.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Defining <span class="lit">bank</span> reuses the existing <span class="lit">Bank</span> rather than creating a second tag differing only in case.</li>
+      <li>The three-tag row shows three small pill badges beneath it.</li>
+      <li>The row tagged <span class="lit">Quest</span> shows the book icon next to it.</li>
+      <li><span class="lit">Auctioneer</span> disappears from the picker once nothing uses it.</li>
+      <li>Tags survive the reload.</li>
+    </ul>
+  </div>
+
+  <div class="hand">
+    <div class="t">Nothing applies this tag for you</div>
+    <p>The <span class="lit">Quest</span> tag is a plain rule about one tag name. WayBook used to watch another addon’s waypoints and tag them for you; that was removed on 2026-08-15, because WayBook holds the places you chose to keep and live quest tracking belongs to the game’s own quest log. Tagging by hand, as above, is the only route on either flavor.</p>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t9-r"> Pass</label>
+      <label><input type="radio" name="r-t9-r"> Fail</label>
+      <label><input type="radio" name="r-t9-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t9-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t9-c"> Pass</label>
+      <label><input type="radio" name="r-t9-c"> Fail</label>
+      <label><input type="radio" name="r-t9-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t9-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t10">
+  <h2 class="sec">WB-10 · Delete <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the red minus deletes only what you meant, with a confirmation, and syncs back to TomTom.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one throwaway waypoint named <span class="lit">Delete Me</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click the red minus at the left of that row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Read the confirmation and cancel it. Confirm the waypoint is still there.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click the red minus again and confirm the deletion.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check TomTom's own waypoint list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Delete a waypoint while it is the current arrow target and watch the arrow.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Hover the red minus and read the last line of its tooltip.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go to the <span class="lit">Options</span> tab and untick <span class="fld">Confirm deletions</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Without reloading, hover the red minus again and read that last line.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add two throwaway waypoints and delete both with single clicks.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm the setting stuck, then delete one more with a single click.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-tick <span class="fld">Confirm deletions</span> and check the confirmation comes back.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick it again, press <span class="btn">Restore defaults</span>, and look at the tick box.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm no deleted waypoint returns.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The confirmation names the waypoint being deleted, so you can tell which one you clicked.</li>
+      <li>Cancel leaves everything untouched.</li>
+      <li>Confirm removes the row from WayBook <em>and</em> the waypoint from TomTom.</li>
+      <li>Deleting the arrow's current target drops the arrow cleanly rather than leaving it pointing at nothing.</li>
+      <li>With <span class="fld">Confirm deletions</span> on, the minus tooltip ends <span class="lit">You will be asked to confirm.</span> With it off, that line turns red and reads <span class="lit">Deletes immediately. Confirmations are off.</span> The change shows on the very next hover, with no reload.</li>
+      <li>With it off, one click deletes and no popup appears.</li>
+      <li>The setting survives a reload, and <span class="btn">Restore defaults</span> puts it back on.</li>
+      <li>Nothing comes back after a reload.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t10-r"> Pass</label>
+      <label><input type="radio" name="r-t10-r"> Fail</label>
+      <label><input type="radio" name="r-t10-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t10-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t10-c"> Pass</label>
+      <label><input type="radio" name="r-t10-c"> Fail</label>
+      <label><input type="radio" name="r-t10-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t10-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t11">
+  <h2 class="sec">WB-11 · Columns <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove every column toggle works and the two context-sensitive ones grey out correctly.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go to the <span class="lit">Display</span> tab and find <strong>Show in the list:</strong>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Toggle each of the six in turn — <span class="fld">Label</span>, <span class="fld">Zone</span>, <span class="fld">Tags</span>, <span class="fld">Coordinates</span>, <span class="fld">Visits</span>, <span class="fld">Distance</span> — and confirm the list redraws each time.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Turn all six off at once and look at the list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Turn them all back on. Set <strong>Group by:</strong> to <span class="fld">By Zone</span> and look at the <span class="fld">Zone</span> tick box.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Hover the greyed <span class="fld">Zone</span> box and read the tooltip.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set <strong>Group by:</strong> to <span class="fld">By Tag</span> and check the <span class="fld">Tags</span> box the same way.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set <strong>Group by:</strong> back to <span class="fld">None</span> and confirm both boxes become clickable again.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Each toggle adds or removes its column immediately, with the remaining columns re-laying out rather than leaving a gap.</li>
+      <li>With everything off, the list degrades gracefully — no overlapping text, no error.</li>
+      <li>Grouping by zone greys out <span class="fld">Zone</span> and it stops responding to clicks; the tooltip explains why.</li>
+      <li>Grouping by tag does the same to <span class="fld">Tags</span>.</li>
+      <li>Both re-enable and return to gold text when grouping goes back to <span class="fld">None</span>.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t11-r"> Pass</label>
+      <label><input type="radio" name="r-t11-r"> Fail</label>
+      <label><input type="radio" name="r-t11-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t11-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t11-c"> Pass</label>
+      <label><input type="radio" name="r-t11-c"> Fail</label>
+      <label><input type="radio" name="r-t11-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t11-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t12">
+  <h2 class="sec">WB-12 · Grouping <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove all three modes, the many-to-many tag behavior, collapsing, and that the List tab's own radios stay in step with the ones on the Sort/Auto-Tag tab.</p>
+
+  <div class="explain">
+    <div class="t">You need spread-out data</div>
+    <p>Before this test, make sure you have waypoints in at least two different zones, at least one waypoint with several tags, and at least one with no tags at all.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set <strong>Group by:</strong> to <span class="fld">None</span> and confirm one flat list with no headers.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Switch to <span class="fld">By Zone</span> and check the headers against your waypoints' zones.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click a zone header to collapse it, then click again to expand.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Switch to <span class="fld">By Tag</span> and find the waypoint you gave several tags.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm it appears under every one of its tag headers.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Find the header holding your untagged waypoints.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Change grouping using the radios on the <span class="lit">List</span> tab, then switch to <span class="lit">Sort/Auto-Tag</span> and check the Group by radios there.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Collapse a group, run <span class="lit">/reload</span>, and see whether it is still collapsed.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Zone headers carry the correct localized zone names and are colored.</li>
+      <li>A multi-tagged waypoint appears once under each of its tags — that is intended, not duplication.</li>
+      <li>Untagged waypoints collect under an <span class="lit">Untagged</span> header.</li>
+      <li>Changing grouping on the main window re-ticks the matching radio in Options, and the reverse. The two sets never disagree.</li>
+      <li>Collapsed groups stay collapsed across a reload.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t12-r"> Pass</label>
+      <label><input type="radio" name="r-t12-r"> Fail</label>
+      <label><input type="radio" name="r-t12-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t12-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t12-c"> Pass</label>
+      <label><input type="radio" name="r-t12-c"> Fail</label>
+      <label><input type="radio" name="r-t12-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t12-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t13">
+  <h2 class="sec">WB-13 · Sorting <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove all four sort modes are mutually exclusive and that reverse flips both groups and rows.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Sort/Auto-Tag</span> tab under <strong>Sort by:</strong>, tick <span class="fld">Label</span> and check the list order.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Tick <span class="fld">Visits</span> and confirm <span class="fld">Label</span> unticks itself.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Tick <span class="fld">Last visited</span>, then <span class="fld">Nearest</span>, confirming only one is ever ticked.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go back to <span class="fld">Label</span> and tick <span class="fld">Reverse sort order</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set grouping to <span class="fld">By Zone</span> with reverse still on.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Toggle reverse using the control on the main window instead, then check Options.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick reverse.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Exactly one sort mode is ticked at any time — they behave as radio buttons even though they look like tick boxes.</li>
+      <li><span class="fld">Label</span> sorts A to Z. <span class="fld">Visits</span> puts the most-visited first. <span class="fld">Last visited</span> puts the most recent first.</li>
+      <li>Reverse flips the rows to Z to A <em>and</em> flips the order of the group headers.</li>
+      <li>The List tab's sort-direction arrow and the Sort tab's <span class="fld">Reverse sort order</span> box stay in step.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t13-r"> Pass</label>
+      <label><input type="radio" name="r-t13-r"> Fail</label>
+      <label><input type="radio" name="r-t13-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t13-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t13-c"> Pass</label>
+      <label><input type="radio" name="r-t13-c"> Fail</label>
+      <label><input type="radio" name="r-t13-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t13-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t14">
+  <h2 class="sec">WB-14 · Search <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the search box template works on Retail and that word-order-independent matching holds across labels, zones and notes.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click into the empty search box and read the placeholder before you type.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type part of a waypoint label and watch the list filter as you type.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Search for a zone name and confirm waypoints in that zone match.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Search for a word that only appears in a note.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Search two words separated by a space, then search the same two words in the opposite order.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Search for something that matches nothing at all.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press Escape while focused in the box.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Type something again, then use the small clear button inside the box.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Search with grouping set to <span class="fld">By Zone</span> and check that empty groups don't linger.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The placeholder reads <span class="lit">Search labels, zones and notes</span>, with a magnifier icon.</li>
+      <li>Filtering happens live on every keystroke.</li>
+      <li>Words are ANDed and order doesn't matter — both orderings return the same rows.</li>
+      <li>No matches produces an empty list, not an error.</li>
+      <li>Escape clears the text and releases focus. The clear button does the same and the placeholder returns.</li>
+      <li>Group headers with nothing left in them disappear rather than sitting empty.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t14-r"> Pass</label>
+      <label><input type="radio" name="r-t14-r"> Fail</label>
+      <label><input type="radio" name="r-t14-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t14-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t14-c"> Pass</label>
+      <label><input type="radio" name="r-t14-c"> Fail</label>
+      <label><input type="radio" name="r-t14-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t14-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t15">
+  <h2 class="sec">WB-15 · Distance and Nearest sort <span class="risk">Retail risk</span> <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the distance figure is right, updates live, and degrades to a dash everywhere Retail refuses to give out a position.</p>
+
+  <div class="warn">
+    <div class="t">Where this is likely to bite</div>
+    <p>Distance comes from <span class="lit">UnitPosition</span>, refreshed once a second. Retail withholds that in instances and gives nothing useful across continents. Retail also has far more map types than MoP did — scenarios, delves, indoor sub-maps, war mode phasing. The correct behavior everywhere it fails is a dash and a bottom-of-list position, never a wrong number and never an error.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Turn on the <span class="fld">Distance</span> column and set <strong>Sort by:</strong> to <span class="fld">Nearest</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Stand still and confirm the distances hold steady and look plausible against the map.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run in a straight line toward your nearest waypoint and watch the number.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run past it and away, and confirm the list re-sorts as another waypoint becomes closest.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Take a portal to another continent and check the distances for waypoints left behind.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Enter any dungeon or delve and check the whole list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">While inside, leave the window open for a minute and watch for errors.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Leave the instance and confirm distances come back by themselves.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With grouping set to <span class="fld">By Zone</span> and <span class="fld">Nearest</span> sort on, check the order of the group headers.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Distances update roughly once a second while the window is open, and stop costing anything when it is closed.</li>
+      <li>The number falls as you approach and rises as you leave.</li>
+      <li>Anything on another continent, or anything at all while you're in an instance, shows a dash.</li>
+      <li>Dashed entries sink to the bottom of the list rather than sorting as though they were zero yards away.</li>
+      <li>Grouped, the group holding your closest waypoint leads.</li>
+      <li>No Lua errors while standing anywhere the position is unavailable.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t15-r"> Pass</label>
+      <label><input type="radio" name="r-t15-r"> Fail</label>
+      <label><input type="radio" name="r-t15-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t15-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t15-c"> Pass</label>
+      <label><input type="radio" name="r-t15-c"> Fail</label>
+      <label><input type="radio" name="r-t15-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t15-c"> N/A</label>
+    </div>
+    <textarea placeholder="Which locations produced a dash, a number, or an error?"></textarea>
+  </div>
+</section>
+
+<section id="t16">
+  <h2 class="sec">WB-16 · Arrow targeting <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove left-click drives the crazy arrow and Clear Arrow releases it without touching the waypoint.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click a row and confirm TomTom's arrow appears pointing at it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click a different row and confirm the arrow moves to the new one.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check whether the currently-targeted row is visually marked in the list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Clear Arrow</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm the waypoint is still in the list and still in TomTom.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click a row in a zone you are <strong>not</strong> currently in and see what the arrow does.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Use the <span class="fld">Clear the arrow</span> key binding instead of the button.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>One click sets the arrow. Clicking another row moves it — you never end up with two.</li>
+      <li><span class="btn">Clear Arrow</span> drops the arrow and leaves every waypoint intact.</li>
+      <li>Pointing at an out-of-zone waypoint behaves the way TomTom normally does, without erroring.</li>
+      <li>The key binding and the button do exactly the same thing.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t16-r"> Pass</label>
+      <label><input type="radio" name="r-t16-r"> Fail</label>
+      <label><input type="radio" name="r-t16-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t16-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t16-c"> Pass</label>
+      <label><input type="radio" name="r-t16-c"> Fail</label>
+      <label><input type="radio" name="r-t16-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t16-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t17">
+  <h2 class="sec">WB-17 · Arrival tracking <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove visits count up, the timestamp updates, the arrival slider works, and waypoints survive being reached.</p>
+
+  <div class="explain">
+    <div class="t">Two separate settings</div>
+    <p><span class="fld">Keep waypoints on arrival</span> stops TomTom deleting a waypoint when you reach it. <span class="fld">Clear arrow within (yards)</span> drops the arrow at a distance you choose without removing anything. They are independent and this test covers both.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Turn on the <span class="fld">Visits</span> column. Note the current count on a nearby waypoint.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Options</span> tab, tick <span class="fld">Keep waypoints on arrival</span> and set <span class="fld">Clear arrow within (yards)</span> to <span class="lit">20</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click that waypoint and walk to it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Watch the arrow as you close the last 20 yards.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check the visit count and the last-visited value on that row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Walk away 100 yards and walk back. Check the count again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set the slider to <span class="lit">0</span>, target the waypoint again, and walk right onto it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick <span class="fld">Keep waypoints on arrival</span>, make a throwaway waypoint a short walk away, target it, and walk onto it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-tick <span class="fld">Keep waypoints on arrival</span> before moving on.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The arrow drops on its own at about 20 yards, and the waypoint stays in the book.</li>
+      <li>The visit count rises by one per arrival, and the last-visited timestamp updates.</li>
+      <li>Leaving and returning counts as a second visit rather than counting continuously while you stand there.</li>
+      <li>With the slider at <span class="lit">0</span> the arrow does not auto-clear at all.</li>
+      <li>With <span class="fld">Keep waypoints on arrival</span> off, TomTom removes the throwaway waypoint on arrival and WayBook's list drops it too, cleanly.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t17-r"> Pass</label>
+      <label><input type="radio" name="r-t17-r"> Fail</label>
+      <label><input type="radio" name="r-t17-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t17-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t17-c"> Pass</label>
+      <label><input type="radio" name="r-t17-c"> Fail</label>
+      <label><input type="radio" name="r-t17-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t17-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t18">
+  <h2 class="sec">WB-18 · Clear arrow on login <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the login cleanup fires on Retail, where TomTom restores waypoints the same way.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Options</span> tab, tick <span class="fld">Clear arrow on login</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Left-click a waypoint so the arrow is active.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log out to character select, then log back in on the same character.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Watch the screen for the first few seconds after loading.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick the option, set the arrow again, and repeat the logout and login.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Re-tick it.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>With the option on, any arrow that TomTom restores is dropped about a second after login.</li>
+      <li>Your waypoints themselves are untouched either way.</li>
+      <li>With the option off, whatever arrow TomTom restores stays put.</li>
+      <li>No error during the login window, which is the busiest moment for addon loading.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t18-r"> Pass</label>
+      <label><input type="radio" name="r-t18-r"> Fail</label>
+      <label><input type="radio" name="r-t18-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t18-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t18-c"> Pass</label>
+      <label><input type="radio" name="r-t18-c"> Fail</label>
+      <label><input type="radio" name="r-t18-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t18-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t19">
+  <h2 class="sec">WB-19 · Share window <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove shift-click produces a valid <span class="lit">/way</span> line and that Send to Chat lands it in the edit box.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Shift-click any row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Read the generated line and compare its coordinates against the row.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Select the text and copy it with Ctrl+C.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close the window, paste the line into chat, and run it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Shift-click another row and press <span class="btn">Send to Chat</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Shift-click a waypoint whose label contains a space or an apostrophe and inspect the line.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The line is a working <span class="lit">/way</span> command including the zone, the coordinates and the label.</li>
+      <li>Pasting and running it recreates the same waypoint in the same place.</li>
+      <li><span class="btn">Send to Chat</span> puts the text into your chat edit box ready to send, without sending it for you.</li>
+      <li>Labels with spaces or punctuation come through intact and still parse.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t19-r"> Pass</label>
+      <label><input type="radio" name="r-t19-r"> Fail</label>
+      <label><input type="radio" name="r-t19-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t19-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t19-c"> Pass</label>
+      <label><input type="radio" name="r-t19-c"> Fail</label>
+      <label><input type="radio" name="r-t19-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t19-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t20">
+  <h2 class="sec">WB-20 · Export <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove export honors the current search and collapsed groups, exactly as its tooltip promises.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Clear the search box. Expand every group.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go to the <span class="lit">Options</span> tab and press <span class="btn">Export Waypoints</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Count the lines against the number of waypoints in your book.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Select all the text and copy it out to a text editor.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close the export window. Type a search that matches only two or three waypoints.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Export again and count the lines.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Clear the search, collapse one group, and export a third time.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Paste one exported line back into chat and run it.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The window is titled <span class="lit">WayBook Export</span>.</li>
+      <li>With no search, every waypoint in the book is listed.</li>
+      <li>With a search active, only the matching waypoints export.</li>
+      <li>A collapsed group is left out of the export.</li>
+      <li>The text is selectable and copies cleanly to an external editor with the line breaks intact.</li>
+      <li>Any exported line pasted back into chat recreates its waypoint.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t20-r"> Pass</label>
+      <label><input type="radio" name="r-t20-r"> Fail</label>
+      <label><input type="radio" name="r-t20-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t20-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t20-c"> Pass</label>
+      <label><input type="radio" name="r-t20-c"> Fail</label>
+      <label><input type="radio" name="r-t20-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t20-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t21">
+  <h2 class="sec">WB-21 · The text bar <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the bar works as a switch, that dragging it never toggles it, and that nothing hides itself on its own any more.</p>
+
+  <div class="explain">
+    <div class="t">Rewritten 2026-08-15</div>
+    <p>The bar used to expand on mouseover and the window collapsed by itself a moment after the mouse left everything, driven by a ticker polling every window's bounds. It is now a plain switch: click to open, click to put away. The ticker, its delay timer and the borrowed-frame list are all gone, so nothing hides itself unprompted.</p>
+    <p>Dragging and clicking share the left button, so the drag guard is the thing most likely to be wrong. Test it hard.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Options</span> tab, tick <span class="fld">Collapse to text bar</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close Options, then move the mouse well away from everything and wait ten seconds without clicking.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click the bar once. Click it again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Hover the bar without clicking and read the tooltip.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag the bar to a different spot and release. Watch whether the window state changes.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag it again with the window open, and once more with the window put away.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open the list, then open the Export window from the Options tab, and click the bar to put the list away.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click the bar again to bring the list back.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close the main window with its own close button instead, and see what happens to Options.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> with the list put away, and check both the bar's position and what is on screen.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With the list still put away, untick <span class="fld">Collapse to text bar</span> in Options.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Nothing collapses on its own, however long you leave the mouse elsewhere. That behavior is gone.</li>
+      <li>One click on the bar opens the list, anchored so it grows toward the middle of the screen. The next click puts it away.</li>
+      <li>The tooltip reads <span class="lit">Click to open the list, click again to put it away.</span> with a <span class="lit">Drag to move the bar.</span> line under it.</li>
+      <li>Dragging moves the bar and <strong>never</strong> toggles the window, in either state. This is the one most likely to break.</li>
+      <li>Putting the list away leaves an open Export, Share or Edit window exactly where it was. Closing the main window by hand still takes all of them with it.</li>
+      <li>The bar keeps its dragged position across a reload.</li>
+      <li>Unticking the option while the list is put away brings the window back rather than leaving an empty screen with no way in but a slash command.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t21-r"> Pass</label>
+      <label><input type="radio" name="r-t21-r"> Fail</label>
+      <label><input type="radio" name="r-t21-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t21-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t21-c"> Pass</label>
+      <label><input type="radio" name="r-t21-c"> Fail</label>
+      <label><input type="radio" name="r-t21-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t21-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t22">
+  <h2 class="sec">WB-22 · Window geometry, font size, defaults <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the window survives Retail's UI scaling and that both restore buttons do what they say.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag the main window to a new position and resize it if it supports that.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm it comes back where you left it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag it mostly off the edge of the screen, then reload.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Restore window</span> in Options.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Move the <span class="fld">List font size</span> slider to its minimum and look at the list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Move it to its maximum and look again, especially at the tag badges and the columns.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With several tagged waypoints on screen, drag <span class="fld">Tag size</span> to its minimum, then to its maximum, watching the badges the whole way.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Without leaving the <span class="lit">Display</span> tab, watch the preview row above the sliders while dragging each one.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click a tagged waypoint to open the Edit window, and move <span class="fld">Tag size</span> again with that window open.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Give one waypoint enough tags to wrap onto a second row in the Edit window, then move the slider again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Change the game's UI scale in the Retail display options, then reopen WayBook.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Restore defaults</span> and check what it resets.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm your waypoints, notes and tags all survived the defaults reset.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Position and size persist across reloads.</li>
+      <li><span class="btn">Restore window</span> pulls an off-screen window back into view.</li>
+      <li>The font slider affects the list only. Buttons and tick boxes keep their stock size.</li>
+      <li><span class="fld">Tag size</span> resizes the badges live, with no reload, and the pill grows with the text rather than clipping it at the top of the range.</li>
+      <li>Badges already drawn before you moved the slider resize too. They are pooled and reused, so a stale one keeping its old size is the specific failure to watch for.</li>
+      <li>The Edit window's chips follow the same slider, and a wrapped second row of chips still spaces correctly and still pushes the fields below it down by the right amount.</li>
+      <li>The two sliders are independent: changing one never moves the other.</li>
+      <li>The preview row between the <strong>Sizes</strong> heading and the sliders tracks both in real time, without switching tabs. Its label follows <span class="fld">List font size</span> and its badge follows <span class="fld">Tag size</span>.</li>
+      <li>The preview badge slides down as the label grows, the way a real row's badges do. It is anchored under the text rather than at a fixed offset.</li>
+      <li>At both extremes the columns still line up and the tag badges still fit under their rows.</li>
+      <li>Changing UI scale doesn't leave the window clipped, stretched or misaligned.</li>
+      <li><span class="btn">Restore defaults</span> resets settings, and does <strong>not</strong> delete waypoints, notes or tags.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t22-r"> Pass</label>
+      <label><input type="radio" name="r-t22-r"> Fail</label>
+      <label><input type="radio" name="r-t22-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t22-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t22-c"> Pass</label>
+      <label><input type="radio" name="r-t22-c"> Fail</label>
+      <label><input type="radio" name="r-t22-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t22-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t23">
+  <h2 class="sec">WB-23 · Colorblind palette <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the palette swap reaches every colored element and takes effect without a reload.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Set grouping to <span class="fld">By Zone</span> so several colored headers are on screen.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Note the current header colors and the tag badge colors.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Tick <span class="fld">Use colorblind-friendly colors</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Compare the headers and badges against what you noted.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Switch grouping to <span class="fld">By Tag</span> and check those headers too.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm the setting stuck.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Untick it and confirm the original palette returns.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Headers and badges repaint the moment you tick the box — no reload required.</li>
+      <li>Both zone headers and tag headers use the new palette. Neither is left on the old colors.</li>
+      <li>The setting persists across a reload.</li>
+      <li>Unticking restores the original colors exactly.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t23-r"> Pass</label>
+      <label><input type="radio" name="r-t23-r"> Fail</label>
+      <label><input type="radio" name="r-t23-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t23-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t23-c"> Pass</label>
+      <label><input type="radio" name="r-t23-c"> Fail</label>
+      <label><input type="radio" name="r-t23-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t23-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t24">
+  <h2 class="sec">WB-24 · Persistence <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the per-character saved variables write, reload, and stay separate between characters.</p>
+
+  <div class="explain">
+    <div class="t">Per character, on purpose</div>
+    <p>WayBook uses <span class="lit">SavedVariablesPerCharacter</span>. Every character keeps its own book. A second character seeing an empty list is correct behavior, not data loss.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Note how many waypoints your test character has, and its current settings.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and check everything is intact.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log out to character select and back in. Check again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Exit the game completely, relaunch, and log in. Check again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log in on a <strong>different</strong> character on the same account and open WayBook.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one waypoint on that second character.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Go back to the first character and confirm its book is unchanged.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm a file named <span class="lit">WayBook.lua</span> exists under that character's <span class="lit">SavedVariables</span> folder in <span class="lit">_retail_\WTF\</span>.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Waypoints, notes, tags, visit counts and every setting survive a reload, a relog, and a full client restart.</li>
+      <li>The second character starts with an empty book.</li>
+      <li>Neither character's book leaks into the other.</li>
+      <li>The saved-variables file exists per character and is non-empty.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t24-r"> Pass</label>
+      <label><input type="radio" name="r-t24-r"> Fail</label>
+      <label><input type="radio" name="r-t24-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t24-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t24-c"> Pass</label>
+      <label><input type="radio" name="r-t24-c"> Fail</label>
+      <label><input type="radio" name="r-t24-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t24-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t25">
+  <h2 class="sec">WB-25 · Retail zone sweep <span class="risk">Retail risk</span> <span class="badge b-r">Retail only</span></h2>
+  <p class="lede">Goal: prove zone naming and coordinates hold up across the map types Retail has and MoP Classic never did.</p>
+
+  <div class="warn">
+    <div class="t">This is the broadest test and the slowest</div>
+    <p>WayBook has only ever seen MoP-era maps. Retail adds sub-maps with floors, indoor maps that share a parent, scenario and delve maps, and zones with three-dimensional flight. What you're hunting for is a row that reads <span class="lit">Map</span> followed by a raw number, or coordinates that disagree with the world map.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add a waypoint in a <strong>current-expansion outdoor zone</strong>. Check the zone name and coordinates.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one in a <strong>capital city</strong> — Orgrimmar, Stormwind, or the current hub. Check both.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one <strong>indoors on a multi-floor map</strong>, such as an inn's upper floor or a city building.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one in a <strong>classic-era zone</strong> — Elwynn Forest, Durotar — that has been through several revamps.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add one in a <strong>zone with three-dimensional flying</strong>, high in the air rather than on the ground.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Try to add one <strong>inside a dungeon or delve</strong> and record exactly what happens.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Group by zone and check every header reads as a real place name.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Export the whole book and read the zone names in the exported lines.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Paste two of those exported lines back into chat and confirm they land where you expect.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Every zone header and every exported line carries a real localized zone name.</li>
+      <li>No row anywhere reads <span class="lit">Map</span> followed by a number — that means the name lookup failed for that map.</li>
+      <li>Coordinates agree with the world map in every zone type, including indoors and in the air.</li>
+      <li>Attempting to save inside an instance either works sensibly or refuses with the message <span class="lit">Could not work out your position here.</span> It must not error and must not save a garbage position.</li>
+      <li>Exported lines round-trip back into working waypoints.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t25-r"> Pass</label>
+      <label><input type="radio" name="r-t25-r"> Fail</label>
+      <label><input type="radio" name="r-t25-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t25-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t25-c"> Pass</label>
+      <label><input type="radio" name="r-t25-c"> Fail</label>
+      <label><input type="radio" name="r-t25-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t25-c"> N/A</label>
+    </div>
+    <textarea placeholder="List each zone type tried and whether the name and coordinates were right."></textarea>
+  </div>
+</section>
+
+<section id="t26">
+  <h2 class="sec">WB-26 · Errors and combat <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: catch anything the earlier tests provoked but didn't surface, and prove nothing breaks in combat.</p>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm <span class="lit">/console scriptErrors 1</span> is still in effect.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open the main window and pull a few mobs.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">While in combat, click rows, change grouping, change sorting, and type in the search box.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">While in combat, press <span class="btn">Add Waypoint</span> with a mob targeted.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">While in combat, switch tabs and toggle a few settings.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Leave combat and confirm the window is still usable.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Take a taxi flight with the window open and the <span class="fld">Distance</span> column on, and watch it the whole way.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Zone through several loading screens in a row with the window open.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> one final time and read the chat frame carefully.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>No Lua errors at any point, in or out of combat.</li>
+      <li>Nothing reports "addon blocked" or "interface action failed because of an addon".</li>
+      <li>Distances keep updating sensibly during a taxi flight rather than freezing or erroring.</li>
+      <li>Repeated loading screens don't leave the list stale or empty.</li>
+    </ul>
+  </div>
+
+  <div class="warn">
+    <div class="t">If you get an error, capture all of it</div>
+    <p>Copy the whole error including the stack trace, and note what you were doing at the moment it fired. A message on its own usually isn't enough to fix from.</p>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t26-r"> Pass</label>
+      <label><input type="radio" name="r-t26-r"> Fail</label>
+      <label><input type="radio" name="r-t26-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t26-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t26-c"> Pass</label>
+      <label><input type="radio" name="r-t26-c"> Fail</label>
+      <label><input type="radio" name="r-t26-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t26-c"> N/A</label>
+    </div>
+    <textarea placeholder="Paste any errors here, with what you were doing."></textarea>
+  </div>
+</section>
+
+<section id="t28">
+  <h2 class="sec">WB-28 &middot; Transient waypoints stay out <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove a waypoint marked <span class="lit">persistent = false</span> never reaches WayBook’s list or its count, and that nothing you saved yourself is caught by the same filter.</p>
+
+  <div class="explain">
+    <div class="t">What this covers</div>
+    <p>WayBook skips any waypoint created with <span class="lit">persistent = false</span>. Those are the throwaway markers TomTom and other addons drop for a tracked quest objective: they disappear on their own and are not places you chose to keep. On Retail, TomTom’s own quest-objective integration creates them, so the filter has real work to do. On Classic nothing creates one unprompted, which is why step 2 makes one by hand — the same command works on both flavors.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open WayBook on the <span class="btn">List</span> tab and write down the count above the list.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run the first command below to create a transient waypoint where you are standing.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run the second command and find <span class="lit">Transient test</span> in the output. It should read <span class="lit">persistent: false</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Look at WayBook’s list and its count.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Press <span class="btn">Add Waypoint</span> to save your current spot the normal way.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run the second command again and compare the two entries.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd"><span class="badge b-r">Retail only</span> Pick up a quest whose objective TomTom marks on your map, then check WayBook’s list again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and check both the list and the count once more.</span></li>
+  </ol>
+
+  <div class="codewrap">
+    <button class="copy" onclick="navigator.clipboard.writeText(this.nextElementSibling.innerText)">Copy</button>
+    <pre><code>/run local m=C_Map.GetBestMapForUnit("player") local p=C_Map.GetPlayerMapPosition(m,"player") TomTom:AddWaypoint(m,p.x,p.y,{title="Transient test",persistent=false})</code></pre>
+  </div>
+
+  <div class="codewrap">
+    <button class="copy" onclick="navigator.clipboard.writeText(this.nextElementSibling.innerText)">Copy</button>
+    <pre><code>/run for m,g in pairs(TomTom.waypoints) do for k,u in pairs(g) do print(u.title, "from:", u.from, "persistent:", tostring(u.persistent)) end end</code></pre>
+  </div>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>TomTom shows the transient waypoint on your map and minimap, so it does exist.</li>
+      <li>It never appears in WayBook’s list, and the count above the list never moves.</li>
+      <li>The waypoint you added yourself in step 5 does appear, and the probe shows it without <span class="lit">persistent: false</span>.</li>
+      <li>On Retail, TomTom’s quest-objective marker is absent from the list too. Mark step 7 N/A on Classic.</li>
+      <li>After the reload, everything you saved yourself is back and <strong>nothing of yours has gone missing</strong>. That part is not up for debate.</li>
+      <li>The transient waypoint is gone from TomTom as well after the reload, which is what <span class="lit">persistent = false</span> means.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t28-r"> Pass</label>
+      <label><input type="radio" name="r-t28-r"> Fail</label>
+      <label><input type="radio" name="r-t28-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t28-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t28-c"> Pass</label>
+      <label><input type="radio" name="r-t28-c"> Fail</label>
+      <label><input type="radio" name="r-t28-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t28-c"> N/A</label>
+    </div>
+    <textarea placeholder="Paste the probe output for both waypoints here."></textarea>
+  </div>
+</section>
+
+<section id="t27">
+  <h2 class="sec">WB-27 · WayBook's map icons <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove waypoints WayBook creates carry their own map art, that other addons' waypoints are left alone, and that the minimap edge indicator still points the right way.</p>
+
+  <div class="explain">
+    <div class="t">What was changed and why it looks the way it does</div>
+    <p>Waypoints added through WayBook now set their own icon: the WayBook logo on the world map, a gold arrow on the minimap. The minimap one is an arrow rather than the logo because TomTom feeds the same texture to both the in-range minimap dot and the rotating off-screen edge indicator. One setting drives both, so the shape has to still read as a pointer when it is spun.</p>
+    <p>Sizes are set rather than inherited from TomTom's default of 16: the minimap icon at 24, the world map icon at 18. The world map draws at a larger scale, so it needs less. The exception is the off-screen edge indicator, whose size comes from the theme and has no per-waypoint override, so it stays at whatever your theme uses.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Add a waypoint with <span class="btn">Add Waypoint</span>, then open your world map and find it.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm it draws as a gold pin, not TomTom's themed dot.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Stand close enough that it shows on the minimap itself. Check the shape.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Walk away until it drops off the minimap edge, then circle around it and watch the edge indicator.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Hover the waypoint on the map and read the last line of TomTom's tooltip.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Create a waypoint with <span class="lit">/way 50 50</span> and compare it against your WayBook one on both maps.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click your WayBook waypoint and rename it. Check the map art afterward.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Right-click it again and edit the coordinates. Check the map art again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">In TomTom's options, change the waypoint theme under <span class="fld">Minimap</span> and <span class="fld">World Map</span> to something obviously different.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Compare the two waypoints again on both maps.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Change TomTom's icon size settings and confirm both waypoints resize together.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and check the art survived.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log out and back in, then check once more.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>WayBook's waypoints draw as the WayBook logo on the world map and a gold arrow on the minimap, both visibly larger than a <span class="lit">/way</span> waypoint's marker.</li>
+      <li>Off the minimap edge, the arrow rotates and points toward the waypoint as you circle it. If it points the wrong way, or spins without ever aiming at the target, that is a defect — note which direction it was off by.</li>
+      <li>TomTom's tooltip reads <span class="lit">From: WayBook</span>, not <span class="lit">From: ?</span>. The same name shows against these waypoints in TomTom's own waypoint list.</li>
+      <li>The <span class="lit">/way</span> waypoint keeps TomTom's themed dot on both maps, and its own <span class="lit">From:</span> line reads <span class="lit">TomTom/way</span>. WayBook does not touch it.</li>
+      <li>Renaming and moving preserve the art. Both operations delete and recreate the underlying waypoint, so this is the specific thing being checked.</li>
+      <li>Changing TomTom's theme changes the <span class="lit">/way</span> waypoint and leaves WayBook's alone.</li>
+      <li>Changing TomTom's icon size moves the <span class="lit">/way</span> waypoint only. WayBook's keeps its own size, apart from the minimap edge indicator, which follows the theme.</li>
+      <li>Everything survives a reload and a relog.</li>
+    </ul>
+  </div>
+
+  <div class="warn">
+    <div class="t">Check it against a busy map</div>
+    <p>The whole point is telling your saved places apart from everything else marking your map. Go somewhere with quest markers, dungeon icons and flight points on screen at once, and say whether the gold actually stands out or gets lost.</p>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t27-r"> Pass</label>
+      <label><input type="radio" name="r-t27-r"> Fail</label>
+      <label><input type="radio" name="r-t27-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t27-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t27-c"> Pass</label>
+      <label><input type="radio" name="r-t27-c"> Fail</label>
+      <label><input type="radio" name="r-t27-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t27-c"> N/A</label>
+    </div>
+    <textarea placeholder="Does the edge arrow point the right way? Does the gold read clearly on a busy map?"></textarea>
+  </div>
+</section>
+
+<section id="t29">
+  <h2 class="sec">WB-29 &middot; The tab strip <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove all four tabs switch correctly, the selected one reads as selected, and the strip matches the window width.</p>
+
+  <div class="explain">
+    <div class="t">Built on Blizzard's own template, guarded</div>
+    <p>The tabs use <span class="lit">PanelTabButtonTemplate</span> and the <span class="lit">PanelTemplates_*</span> helpers. Auctionator inherits the same template on MoP Classic, so it is present there. Retail is unverified and every call is wrapped, falling back to plain buttons. If Retail shows rectangular buttons rather than tabs, that fallback fired and is worth reporting.</p>
+    <p>The selected tab is not different art. The template's selected art ignores the button's height, so it is hidden outright and selection is carried by the tab growing 4px downward and its label turning white.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open WayBook and confirm four tabs sit below the window: <span class="lit">List</span>, <span class="lit">Options</span>, <span class="lit">Sort/Auto-Tag</span>, <span class="lit">Display</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click each in turn and confirm the page below changes.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Look at the selected tab against the other three.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Check the strip's left and right ends against the window's edges.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm <span class="btn">Add Waypoint</span> and <span class="btn">Clear Arrow</span> show on List and hide on the other three.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On <span class="lit">Sort/Auto-Tag</span>, confirm Sort by and Group by sit side by side with Auto-Tagging beneath Sort by.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On <span class="lit">Display</span>, confirm the six column toggles are in two columns of three.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/wb options</span> and see which tab you land on. Run it again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Bind <span class="fld">Toggle options</span> to a key and press it twice.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Four tabs of equal width, the strip running edge to edge with the window and never overhanging it.</li>
+      <li>The selected tab sits about 4px lower than the others with a white label; the rest keep gold labels.</li>
+      <li>All four labels stay on the same line. Only the tab beneath the selected label grows.</li>
+      <li>Add Waypoint and Clear Arrow belong to the list and come and go with it.</li>
+      <li><span class="lit">/wb options</span> switches to the Options tab, and again returns to List. The <span class="fld">Toggle options</span> binding does the same.</li>
+      <li>No separate Options window opens anywhere. That window is gone and its contents are the tabs.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t29-r"> Pass</label>
+      <label><input type="radio" name="r-t29-r"> Fail</label>
+      <label><input type="radio" name="r-t29-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t29-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t29-c"> Pass</label>
+      <label><input type="radio" name="r-t29-c"> Fail</label>
+      <label><input type="radio" name="r-t29-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t29-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t30">
+  <h2 class="sec">WB-30 &middot; Resizing the window <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the grip resizes, that the list and the tab strip both follow, and that the size is remembered.</p>
+
+  <div class="explain">
+    <div class="t">Two things do not follow on their own</div>
+    <p>The scroll child's width is fixed when the window is built, and the tab strip divides a width rather than tracking one. Both are recomputed in <span class="lit">OnSizeChanged</span>, so they are what to watch while dragging.</p>
+    <p>The minimum size is the starting size, 400x352. Every option page is laid out at fixed coordinates against those dimensions and Sort/Auto-Tag has under 10px of slack, so shrinking would clip it. Growing is allowed up to 900x1000.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Find the resize grip in the window's bottom-right corner, to the right of <span class="btn">Clear Arrow</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag it right and down to make the window much larger. Watch the list rows and the tab strip the whole way.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">With several waypoints listed, confirm the rows widen with the window rather than staying at their old width.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Confirm the four tabs re-divide the new width and still reach both edges.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Try to drag the window smaller than it started.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Try to drag it larger than the screen.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Resize, then check every tab for clipped or overlapping controls.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm the size came back.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Log out and back in, and confirm it is still there.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Options</span> tab press <span class="btn">Restore window</span>.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>The grip sits in the corner and does not overlap Clear Arrow.</li>
+      <li>The list rows and the tab strip both track the window continuously while dragging, not only on release.</li>
+      <li>The window refuses to go below 400x352 and stops at 900x1000.</li>
+      <li>No option page clips or overlaps at any size.</li>
+      <li>The size survives a reload and a relog, saved alongside the position.</li>
+      <li><span class="btn">Restore window</span> returns it to 400x352 and re-centres it.</li>
+    </ul>
+  </div>
+
+  <div class="warn">
+    <div class="t">Watch the row pooling while dragging</div>
+    <p>The list reuses its row frames rather than rebuilding them, and a refresh fires on every size change. Rows overlapping, doubling or going blank mid-drag is the specific failure to look for.</p>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t30-r"> Pass</label>
+      <label><input type="radio" name="r-t30-r"> Fail</label>
+      <label><input type="radio" name="r-t30-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t30-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t30-c"> Pass</label>
+      <label><input type="radio" name="r-t30-c"> Fail</label>
+      <label><input type="radio" name="r-t30-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t30-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="t31">
+  <h2 class="sec">WB-31 &middot; Reopening state <span class="badge b-b">Both</span></h2>
+  <p class="lede">Goal: prove the window always reopens on the List tab, and always where you left it.</p>
+
+  <div class="explain">
+    <div class="t">Two changes, for different reasons</div>
+    <p>The window used to reopen on whichever page was last open, which read as it having failed to open. It now always lands on List.</p>
+    <p>Separately, clicking the text bar used to park the window against whichever corner of the bar sat nearest, so moving the bar moved the window's home. The bar now restores the saved position instead, and that position is captured whenever the window hides rather than only when it is dragged.</p>
+  </div>
+
+  <ol class="steps">
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Open WayBook and switch to the <span class="lit">Display</span> tab.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close the window with its X, then reopen it with <span class="lit">/wb</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Switch to <span class="lit">Sort/Auto-Tag</span>, close with Escape, and reopen.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag the window to a distinctive spot, well away from centre.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Close and reopen it, and check where it lands.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">On the <span class="lit">Options</span> tab, tick <span class="fld">Collapse to text bar</span>.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Drag the bar to the opposite corner of the screen from the window.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Click the bar to put the list away, then click it again.</span></li>
+    <li><span class="chk"><input type="checkbox"></span><span class="bd">Run <span class="lit">/reload</span> and confirm both the window position and the bar position came back.</span></li>
+  </ol>
+
+  <div class="expect">
+    <div class="t">What you should see</div>
+    <ul>
+      <li>Every reopen lands on the <span class="lit">List</span> tab, whatever was open when it closed.</li>
+      <li>The window reopens exactly where it was left.</li>
+      <li>Clicking the bar brings the window back to its own saved position, <strong>not</strong> next to the bar. That is the specific behaviour that changed.</li>
+      <li>The bar and the window remember their positions independently.</li>
+    </ul>
+  </div>
+
+  <div class="result">
+    <div class="rt">Result</div>
+    <div class="flavrow"><span class="flav f-r">Retail</span>
+      <label><input type="radio" name="r-t31-r"> Pass</label>
+      <label><input type="radio" name="r-t31-r"> Fail</label>
+      <label><input type="radio" name="r-t31-r"> Pass with notes</label>
+      <label><input type="radio" name="r-t31-r"> N/A</label>
+    </div>
+    <div class="flavrow"><span class="flav f-c">Classic</span>
+      <label><input type="radio" name="r-t31-c"> Pass</label>
+      <label><input type="radio" name="r-t31-c"> Fail</label>
+      <label><input type="radio" name="r-t31-c"> Pass with notes</label>
+      <label><input type="radio" name="r-t31-c"> N/A</label>
+    </div>
+    <textarea placeholder="What happened?"></textarea>
+  </div>
+</section>
+
+<section id="issues">
+  <h2 class="sec">Issue log</h2>
+  <p class="lede">One row per problem. Reference the test ID so it can be reproduced.</p>
+
+  <table>
+    <tr><th style="width:5%">#</th><th style="width:11%">Test</th><th style="width:12%">Severity</th><th>What happened, and what you expected</th></tr>
+    <tr><td>1</td><td></td><td></td><td></td></tr>
+    <tr><td>2</td><td></td><td></td><td></td></tr>
+    <tr><td>3</td><td></td><td></td><td></td></tr>
+    <tr><td>4</td><td></td><td></td><td></td></tr>
+    <tr><td>5</td><td></td><td></td><td></td></tr>
+    <tr><td>6</td><td></td><td></td><td></td></tr>
+    <tr><td>7</td><td></td><td></td><td></td></tr>
+    <tr><td>8</td><td></td><td></td><td></td></tr>
+    <tr><td>9</td><td></td><td></td><td></td></tr>
+    <tr><td>10</td><td></td><td></td><td></td></tr>
+  </table>
+
+  <div class="explain">
+    <div class="t">Severity guide</div>
+    <p><strong>Blocker</strong> — the addon is unusable on Retail without fixing this. <strong>Major</strong> — a feature is wrong or missing, and a player would notice within a session. <strong>Minor</strong> — cosmetic or mildly irritating. <strong>Question</strong> — not sure it's wrong, but it needs explaining.</p>
+  </div>
+</section>
+
+<section id="signoff">
+  <h2 class="sec">Sign-off</h2>
+
+  <table>
+    <tr><th style="width:34%">Tester</th><td></td></tr>
+    <tr><th>Date tested</th><td></td></tr>
+    <tr><th>Character and realm</th><td></td></tr>
+    <tr><th>Flavors run</th><td>Retail &nbsp;☐ &nbsp;&nbsp; Classic &nbsp;☐</td></tr>
+    <tr><th>WoW build</th><td></td></tr>
+    <tr><th>TomTom version</th><td></td></tr>
+    <tr><th>Tests passed — Retail</th><td>______ of 31</td></tr>
+    <tr><th>Tests passed — Classic</th><td>______ of 30 &nbsp; <em>(WB-25 is Retail only)</em></td></tr>
+  </table>
+
+  <h3>Overall judgment</h3>
+  <table>
+    <tr><td style="width:6%"></td><td>Retail is ready. Update the README and CurseForge listing to claim Retail support.</td></tr>
+    <tr><td></td><td>Nearly there. Fix the logged issues first, then re-run the affected tests.</td></tr>
+    <tr><td></td><td>Not ready on at least one flavor. Keep the "Retail build exists but has not been tested" wording as it is.</td></tr>
+  </table>
+
+  <h3>Anything Retail needs that the Classic build never had to handle</h3>
+  <table><tr><td style="height:110px"></td></tr></table>
+</section>
+
+</main>
+</div>
+
+<script>
+(function(){
+  var KEY='waybook_test_v2_';
+  var boxes=Array.prototype.slice.call(document.querySelectorAll('ol.steps input[type=checkbox]'));
+  boxes.forEach(function(cb,i){
+    try{ if(localStorage.getItem(KEY+i)==='1'){ cb.checked=true; mark(cb); } }catch(e){}
+    cb.addEventListener('change',function(){
+      try{ cb.checked?localStorage.setItem(KEY+i,'1'):localStorage.removeItem(KEY+i); }catch(e){}
+      mark(cb); update();
+    });
+  });
+  function mark(cb){ var li=cb.closest('li'); if(li){ cb.checked?li.classList.add('done'):li.classList.remove('done'); } }
+  function update(){
+    var done=boxes.filter(function(c){return c.checked;}).length, total=boxes.length;
+    document.getElementById('fill').style.width=(total?Math.round(done/total*100):0)+'%';
+    document.getElementById('plabel').textContent=done+' / '+total+' steps';
+  }
+  window.resetAll=function(){
+    boxes.forEach(function(cb,i){ cb.checked=false; try{ localStorage.removeItem(KEY+i); }catch(e){} mark(cb); });
+    update();
+  };
+  update();
+})();
+</script>
+
+</body>
+</html>
