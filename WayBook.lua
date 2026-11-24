@@ -1,8 +1,8 @@
--- WayBook - a clickable directory of your saved TomTom waypoints.
+-- WayBook - a clickable directory of your saved waypoints.
 --
--- Left-click a line to point the crazy arrow at it, shift-click to copy or
--- share it, right-click to edit its label, note and tags all in one window,
--- and the red minus deletes it.
+-- Double-click a line to point the arrow at it, click to select it and
+-- shift-click to select a range, right-click to edit its label, note, zone
+-- and tags all in one window, and the red minus deletes it.
 -- Everything configurable lives in the Options window.
 --
 -- Clients: Retail, WoW Forever and Mists of Pandaria Classic. Forever wears
@@ -24,8 +24,10 @@ BINDING_NAME_WAYBOOK_TOGGLE_OPTIONS = "Toggle options"
 BINDING_NAME_WAYBOOK_ADD_TARGET     = "Add waypoint"
 BINDING_NAME_WAYBOOK_CLEAR_ARROW    = "Clear the arrow"
 
--- TomTom is a hard dependency, so LibStub and HereBeDragons are already loaded.
+-- HereBeDragons and its pins library are vendored under Libs\ and loaded by the
+-- TOC ahead of this file, so both are available here without any other addon.
 local hbd = LibStub and LibStub("HereBeDragons-2.0", true)
+local pins = LibStub("HereBeDragons-Pins-2.0")
 
 -- Layout numbers, colours and timings, held as fields on one table rather
 -- than as ~40 separate file-scope locals.
@@ -38,43 +40,19 @@ local hbd = LibStub and LibStub("HereBeDragons-2.0", true)
 -- Purely a rename: every value, and every place that reads it, is unchanged.
 local K = {}
 
-K.FRAME_WIDTH  = 400
--- 446 rather than 420 since 1.26.8: the group-by row added under the search
--- box takes 26px, and the frame grew by exactly that so the list area below
--- it is unchanged.
+K.FRAME_WIDTH  = 530
+-- The group-by row under the search box takes 26px, and the frame grew by
+-- exactly that when it arrived in 1.26.8, so the list area below it is
+-- unchanged.
 K.FRAME_HEIGHT = 352
--- Resize limits. The floor is the starting size rather than something smaller:
--- every option page is laid out at fixed coordinates against these dimensions,
--- and the four tab labels need the full width to avoid clipping "Sort/Auto-Tag".
--- Growing is free; shrinking would start cutting things off.
-K.MIN_FRAME_WIDTH  = 400
+-- Resize limits. The floor is the starting size: it is what the list, the
+-- search row and the button row need, and shrinking further would start
+-- cutting them off. Growing is free.
+K.MIN_FRAME_WIDTH  = 530
 K.MIN_FRAME_HEIGHT = 352
 K.MAX_FRAME_WIDTH  = 900
 K.MAX_FRAME_HEIGHT = 1000
--- Tab strip along the bottom edge, with the action buttons sitting above it
--- and the page content above those.
--- Tabs come from PanelTabButtonTemplate, which carries its own art and knows
--- the geometry of both the selected and unselected states. Only the strip's
--- offset below the frame is set here; the template sizes each tab to its own
--- label, which is why the character sheet's tabs are not all the same width.
-K.TAB_Y        = 2     -- tabs hang below the frame, overlapping its edge
--- The template's own height is 32, which leaves the label swimming in a tall
--- tab. Width is not set here at all: each tab is pinned by both edges to the
--- frame, so the strip is always exactly as wide as the window.
--- Sized so the label clears the tab's bottom edge by the same margin it clears
--- the top. Unselected tabs used to be 5px shorter than this and their labels
--- sat almost on the lower edge.
-K.TAB_HEIGHT      = 27
--- The selected tab reaches further down than its neighbours, the way the
--- character sheet's does. Since every tab's top edge is pinned, growing the
--- height extends it downward on its own. The label moves down by the same
--- amount, so the padding below it stays constant across the strip and only
--- the gap above it opens up.
-K.TAB_SELECT_GROW = 4
-K.TAB_LABEL_Y     = -5   -- label offset from the tab's top when unselected
-K.BUTTON_ROW_Y = 16    -- Add Waypoint / Clear Arrow, along the bottom
-K.PAGE_INSET   = 18    -- option pages, left and right
-K.PAGE_TOP     = -44   -- under the title bar
+K.BUTTON_ROW_Y = 16    -- button rows, along the bottom of each window
 K.PAGE_BOTTOM  = 46    -- above the button row
 K.GROUP_ROW_Y = -68   -- group-by radios and the sort toggle, under the search box
 K.ROW_PADDING = 5   -- row height on top of the glyph height
@@ -82,42 +60,35 @@ K.CHECK_INTERVAL = 0.5
 K.VISIT_DISTANCE = 15   -- yards; counts as "I went there"
 K.DISTANCE_INTERVAL = 1   -- how often the list re-reads distances while open
 K.ZONE_INDENT = 12
-K.BUTTON_WIDTH, K.BUTTON_HEIGHT = 100, 22
-K.SEARCH_BOX_HEIGHT = 22
+K.BUTTON_WIDTH, K.BUTTON_HEIGHT = 120, 26
+K.SEARCH_BOX_HEIGHT = 26
 K.BUTTON_FONT_DELTA = -2   -- trims the stock button label a touch
+K.UI_FONT_DELTA = 3   -- every chrome label sits 3pt above the stock size
 K.MIN_LIST_FONT_SIZE = 7
-K.MAX_LIST_FONT_SIZE = 20
-K.DEFAULT_LIST_FONT_SIZE = 10   -- what GameFontNormalSmall gives you
+K.MAX_LIST_FONT_SIZE = 23
+K.DEFAULT_LIST_FONT_SIZE = 13   -- GameFontNormalSmall's 10 plus K.UI_FONT_DELTA
 -- Tag badges size independently of the list. They were fixed at 7pt because
 -- small pills are wanted under a row rather than a second line of full-size
 -- text, but 7pt is unreadable on a large monitor, so it became a slider.
--- The default moved to 8 once the slider made it easy to compare them.
+-- The default moved to 8 once the slider made it easy to compare them, then to
+-- 11 along with every other label when K.UI_FONT_DELTA arrived.
 K.MIN_TAG_FONT_SIZE = 5
-K.MAX_TAG_FONT_SIZE = 14
-K.DEFAULT_TAG_FONT_SIZE = 8
+K.MAX_TAG_FONT_SIZE = 17
+K.DEFAULT_TAG_FONT_SIZE = 11
 -- Vertical padding baked into a badge on top of its text size, so the pill
 -- grows with the font instead of clipping it.
 K.BADGE_VPAD = 5
 
-K.DEFAULT_CLEAR_DISTANCE  = 10
 K.DEFAULT_ARRIVE_DISTANCE = 10
 
--- Map art for waypoints WayBook creates, so they read as yours at a glance
--- among whatever else is on the map. TomTom takes these per waypoint off the
--- stored uid (TomTom_Waypoints.lua:264 and :278) and falls back to the user's
--- chosen theme for anything that doesn't set them, so other addons' waypoints
--- and your own theme choice are both left alone.
+-- Map art for WayBook's waypoints, so they read as yours at a glance among
+-- whatever else is on the map.
 --
--- The minimap one is an arrow rather than the pin on purpose: minimap_icon
--- feeds both the in-range dot and the off-screen edge indicator, and the edge
--- indicator gets rotated by SetTexCoord (TomTom_Waypoints.lua:270 and :523).
--- One field drives both, so the shape has to survive being spun and still
--- point at something. The world map icon is never rotated and gets the pin.
--- TomTom's own default is 16, which is too small to pick out on a busy map, so
--- these are set rather than inherited. One caveat: minimap_icon_size only
--- governs the in-range dot (TomTom_Waypoints.lua:266). The off-screen edge
--- indicator takes its size from the theme instead (:271), and there is no
--- per-waypoint override for it.
+-- The minimap one is an arrow rather than the pin on purpose: a waypoint that
+-- is out of range floats on the minimap's edge, and an arrow reads as pointing
+-- toward something where a pin would just sit there. The world map icon gets
+-- the pin. Sizes of 16 or less are too small to pick out on a busy map, so
+-- both are set a little larger.
 K.MINIMAP_ICON  = "Interface\\AddOns\\WayBook\\WayBook-MinimapArrow.tga"
 K.WORLDMAP_ICON = "Interface\\AddOns\\WayBook\\WayBook-MapIcon.tga"
 K.MINIMAP_ICON_SIZE  = 24
@@ -126,11 +97,16 @@ K.MINIMAP_ICON_SIZE  = 24
 -- already packed together.
 K.WORLDMAP_ICON_SIZE = 18
 
+-- Marker in front of each row in the Waypoint Lists window. One constant so
+-- it is a one-line swap if a client's font has no glyph for it.
+K.LIST_BULLET = "\226\128\162 "   -- UTF-8 bullet, followed by a space
+
 K.BAR_PADDING = 10   -- text inset inside the collapsed bar
 K.BAR_GAP = 4        -- gap between the bar and the expanded window
 
 K.COLOR_LABEL    = "|cff40ff40"
 K.COLOR_COORDS   = "|cffffffff"
+K.COLOR_FACTION  = "|cffff80c0"
 K.COLOR_NOTE     = "|cffffd100"
 -- Raw hex, not an escape-code string: this tints badge text via SetTextColor
 -- (needs 0-1 floats through HexToRGB), and the tooltip's tag line (needs
@@ -188,6 +164,7 @@ local pendingScrollUid
 -- inside the refresh that finds the row, while the flash outlives that refresh
 -- and has to keep finding its row for the next second and a half.
 local pendingFlashUid
+local optionsFrame
 local exportFrame
 local shareFrame
 local editFrame
@@ -201,9 +178,12 @@ local refreshPending = false
 
 -- Forward declarations for things defined later that earlier code reaches into.
 local Toggle, ToggleOptions, RestyleAll, RefreshOptions, PromptDelete, PromptShare, PromptEdit
+-- These four are called by code above their definitions: the store refreshes
+-- the list and reads notes for pin tooltips, and deleting has to drop the arrow.
+local QueueRefresh, GetNote, StartWatching, ClearArrow
 
--- The waypoint the crazy arrow is currently pointing at, tracked via a hook on
--- TomTom:SetCrazyArrow. Declared up here because renaming needs to read it.
+-- The waypoint the arrow is currently pointing at, set wherever the arrow is
+-- set or cleared. Declared up here because renaming needs to read it.
 local activeArrow
 
 local function Print(msg)
@@ -223,13 +203,14 @@ end
 local function ListFontSize()   return Setting("listFontSize", K.DEFAULT_LIST_FONT_SIZE) end
 local function TagFontSize()    return Setting("tagFontSize", K.DEFAULT_TAG_FONT_SIZE) end
 local function ArriveDistance() return Setting("arriveDistance", K.DEFAULT_ARRIVE_DISTANCE) end
--- "zone", "tag" or "none". Replaced the old groupByZone boolean in 1.21.0 so
+-- "zone", "tag", "faction" or "none". Replaced the old groupByZone boolean in 1.21.0 so
 -- a second grouping axis had somewhere to go; see the PLAYER_LOGIN migration
 -- for how an existing profile's boolean, and the 1.21.0 "category" value,
 -- both become one of these.
 local function GroupMode()      return Setting("groupBy", "zone") end
 local function GroupByZone()    return GroupMode() == "zone" end
 local function GroupByTag()     return GroupMode() == "tag" end
+local function GroupByFaction() return GroupMode() == "faction" end
 local function SortDescending() return Setting("sortDescending", false) end
 local function SortMode()       return Setting("sortMode", "label") end
 local function ShowVisits()     return Setting("showVisits", false) end
@@ -238,6 +219,11 @@ local function ClearArrowOnLogin() return Setting("clearArrowOnLogin", true) end
 -- and none of that comes back. Off is for clearing out several at once, where
 -- confirming each one is the slow part.
 local function ConfirmDeletions()  return Setting("confirmDeletions", true) end
+-- Both default on: setting the arrow is a double click on a row, and the row
+-- may be one of fifty. The flash says which row took it, the sound says it
+-- happened at all. Independent, so someone who finds one noisy keeps the other.
+local function ArrowFlash()        return Setting("arrowFlash", true) end
+local function ArrowSound()        return Setting("arrowSound", true) end
 local function ShowLabel()      return Setting("showLabel", true) end
 -- Label is the only column on out of the box. The rest are opt-in, so a fresh
 -- character opens to a plain list of names.
@@ -247,6 +233,7 @@ local function ShowZone()       return Setting("showZone", false) end
 local function ShowTags()       return Setting("showTags", false) end
 local function ShowCoords()     return Setting("showCoords", false) end
 local function ShowDistance()   return Setting("showDistance", false) end
+local function ShowFaction()    return Setting("showFaction", false) end
 local function ColorblindMode() return Setting("colorblindMode", false) end
 
 -- Auto-tagging a waypoint made from a selected target. All four default on:
@@ -281,19 +268,210 @@ local function SetCollapsed(groupKey, state)
 end
 
 --------------------------------------------------------------------------
+-- Waypoint store
+--
+-- WayBook owns its waypoints. A record is a plain table that keeps the shape
+-- the rest of the file passes around as `uid`:
+--
+--   [1] = uiMapID, [2] = x, [3] = y   (x and y are 0-1 fractions)
+--   .title  = the label
+--   .source = "WayBook"
+--   .id     = "wb17", stable and unique
+--
+-- Records are filed two levels deep, WayBookDB.waypoints[uiMapID][id], so the
+-- list can walk them zone by zone. The id is minted from WayBookDB.nextID,
+-- which only ever counts up, so an id is never handed out twice even after the
+-- waypoint that held it is deleted and its note or visit history is still
+-- around under that key.
+--
+-- Every change goes through the functions below so the pins on the minimap and
+-- the world map and the list on screen stay in step with the saved table.
+--------------------------------------------------------------------------
+
+local PIN_REF = "WayBook"
+-- Frames cannot be destroyed in WoW, so a removed waypoint's icons go back
+-- here and the next one to need an icon takes one instead of making another.
+local pinPool = {}
+local pinsById = {}
+
+local function ShowPinTooltip(icon)
+    local wp = icon.wp
+    if not wp then return end
+    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(wp.title or "Waypoint")
+    local note = GetNote(wp)
+    if note then GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
+    GameTooltip:Show()
+end
+
+local function AcquirePin(texture, size)
+    local icon = table.remove(pinPool)
+    if not icon then
+        icon = CreateFrame("Frame", nil, UIParent)
+        icon.tex = icon:CreateTexture(nil, "OVERLAY")
+        icon.tex:SetAllPoints(icon)
+        icon:EnableMouse(true)
+        icon:SetScript("OnEnter", ShowPinTooltip)
+        icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    icon.tex:SetTexture(texture)
+    icon:SetSize(size, size)
+    return icon
+end
+
+local function ReleasePin(icon)
+    icon:Hide()
+    icon:ClearAllPoints()
+    icon:SetParent(UIParent)
+    icon.wp = nil
+    pinPool[#pinPool + 1] = icon
+end
+
+-- A waypoint on a map the library cannot place is simply not drawn; it stays
+-- in the list and the arrow still works from the stored numbers.
+local function PlacePins(wp, set)
+    if type(wp[1]) ~= "number" or type(wp[2]) ~= "number" or type(wp[3]) ~= "number" then
+        return
+    end
+    pins:AddMinimapIconMap(PIN_REF, set.mini, wp[1], wp[2], wp[3], true, true)
+    pins:AddWorldMapIconMap(PIN_REF, set.world, wp[1], wp[2], wp[3])
+end
+
+local function UnplacePins(set)
+    pins:RemoveMinimapIcon(PIN_REF, set.mini)
+    pins:RemoveWorldMapIcon(PIN_REF, set.world)
+end
+
+local function CreatePins(wp)
+    local set = {
+        mini  = AcquirePin(K.MINIMAP_ICON, K.MINIMAP_ICON_SIZE),
+        world = AcquirePin(K.WORLDMAP_ICON, K.WORLDMAP_ICON_SIZE),
+    }
+    set.mini.wp, set.world.wp = wp, wp
+    pinsById[wp.id] = set
+    PlacePins(wp, set)
+end
+
+local function DestroyPins(wp)
+    local set = pinsById[wp.id]
+    if not set then return end
+    pinsById[wp.id] = nil
+    UnplacePins(set)
+    ReleasePin(set.mini)
+    ReleasePin(set.world)
+end
+
+local function StoreAll()
+    -- Before login has set the profile up there is nothing to read, and a
+    -- throwaway table keeps the callers from each having to check.
+    if not WayBookDB then return {} end
+    WayBookDB.waypoints = WayBookDB.waypoints or {}
+    return WayBookDB.waypoints
+end
+
+local function StoreIsValid(wp)
+    if type(wp) ~= "table" or not wp.id then return false end
+    local group = StoreAll()[wp[1]]
+    return group ~= nil and group[wp.id] == wp
+end
+
+local function StoreAdd(mapID, x, y, title)
+    WayBookDB.nextID = (WayBookDB.nextID or 0) + 1
+    local wp = {
+        mapID, x, y,
+        title  = title,
+        source = "WayBook",
+        id     = ("wb%d"):format(WayBookDB.nextID),
+    }
+    local all = StoreAll()
+    all[mapID] = all[mapID] or {}
+    all[mapID][wp.id] = wp
+    CreatePins(wp)
+    QueueRefresh()
+    return wp
+end
+
+local function StoreRemove(wp)
+    if type(wp) ~= "table" or not wp.id then return end
+    local all = StoreAll()
+    local group = all[wp[1]]
+    if group then
+        group[wp.id] = nil
+        if next(group) == nil then all[wp[1]] = nil end
+    end
+    DestroyPins(wp)
+    QueueRefresh()
+end
+
+local function StoreSetTitle(wp, title)
+    wp.title = title
+    -- The tooltip text is read when it opens, so one that is already showing
+    -- would keep the old name until the mouse left and came back.
+    local set = pinsById[wp.id]
+    if set then
+        for _, icon in pairs(set) do
+            if GameTooltip:IsOwned(icon) then ShowPinTooltip(icon) end
+        end
+    end
+    QueueRefresh()
+    return wp
+end
+
+local function StoreSetPosition(wp, mapID, x, y)
+    mapID = mapID or wp[1]
+    if mapID ~= wp[1] then
+        local all = StoreAll()
+        local old = all[wp[1]]
+        if old then
+            old[wp.id] = nil
+            if next(old) == nil then all[wp[1]] = nil end
+        end
+        all[mapID] = all[mapID] or {}
+        all[mapID][wp.id] = wp
+    end
+    wp[1], wp[2], wp[3] = mapID, x, y
+
+    local set = pinsById[wp.id]
+    if set then
+        UnplacePins(set)
+        PlacePins(wp, set)
+    end
+    QueueRefresh()
+    return wp
+end
+
+-- Run once at login, after the saved table is in place.
+local function StoreBuildPins()
+    for _, group in pairs(StoreAll()) do
+        for _, wp in pairs(group) do
+            if type(wp) == "table" and wp.id and not pinsById[wp.id] then
+                CreatePins(wp)
+            end
+        end
+    end
+end
+
+-- GetPlayerZonePosition answers x, y, mapID; everything here passes the map
+-- first, the way a record is laid out.
+local function PlayerPosition()
+    local x, y, mapID = hbd:GetPlayerZonePosition()
+    if not (mapID and x and y) then return nil end
+    return mapID, x, y
+end
+
+--------------------------------------------------------------------------
 -- Notes
 --
--- Kept in WayBook's own SavedVariables rather than bolted onto TomTom's uid
--- table, keyed by TomTom's own waypoint key. That key includes the title, so
--- a rename has to carry the note across with it.
+-- Kept in WayBook's own SavedVariables, keyed by the waypoint's id. The id
+-- never changes, so renaming or moving a waypoint leaves its note, tags and
+-- visit history exactly where they are.
 --------------------------------------------------------------------------
 
 local function NoteKey(uid)
-    if type(uid) ~= "table" then return nil end
-    return TomTom:GetKey(uid)
+    return type(uid) == "table" and uid.id or nil
 end
 
-local function GetNote(uid)
+function GetNote(uid)
     local key = NoteKey(uid)
     if not key then return nil end
     local notes = WayBookDB and WayBookDB.notes
@@ -360,12 +538,9 @@ end
 -- about it) with nothing that ever cleaned it back up - RemoveTagDefinition
 -- above existed but nothing called it. Sweeps the master list down to only
 -- names at least one current waypoint still carries. Safe to call any time
--- the picker list and actual usage might have drifted apart, EXCEPT
--- mid-rename: a rename's own SetTags(uid, nil) is a transient step before the
--- same tags land back on the new uid a few lines later, and pruning in that
--- gap would drop a still-wanted definition before it gets reapplied. So this
--- is wired into ToggleTag and DeleteWaypoint specifically below, never into
--- SetTags itself.
+-- the picker list and actual usage might have drifted apart. It is wired into
+-- ToggleTag and DeleteWaypoint, the two actions that can leave a tag unused,
+-- and not into SetTags itself.
 local function PruneUnusedTagDefinitions()
     local defs = WayBookDB and WayBookDB.tagDefinitions
     if not defs or not next(defs) then return end
@@ -417,6 +592,23 @@ local function HasTag(uid, tagName)
         if t == tagName then return true end
     end
     return false
+end
+
+-- A waypoint's faction is its own field and stays out of the tag list. A
+-- faction name such as "Stormwind" sitting among the tags read as a zone.
+local function GetFaction(uid)
+    local key = NoteKey(uid)
+    if not key then return nil end
+    local factions = WayBookDB and WayBookDB.factions
+    return factions and factions[key]
+end
+
+local function SetFaction(uid, name)
+    local key = NoteKey(uid)
+    if not key then return end
+    WayBookDB.factions = WayBookDB.factions or {}
+    name = (name or ""):match("^%s*(.-)%s*$")
+    WayBookDB.factions[key] = (name ~= "") and name or nil
 end
 
 -- Case-insensitive on purpose: DefineTag folds "quest"/"Quest"/"QUEST" into
@@ -483,22 +675,206 @@ end
 
 
 --------------------------------------------------------------------------
+-- One-time import from TomTom
+--
+-- Older versions kept WayBook's waypoints inside TomTom. WayBook now has its
+-- own store, so anyone upgrading would otherwise open the list to find it
+-- empty. This section exists only to carry those users across, and it can be
+-- deleted whole, along with its one call in the login handler, once everyone
+-- has upgraded. Nothing else in the file mentions TomTom.
+--
+-- TomTom keeps its waypoints in TomTom.waypointprofile[mapID][key] = uid,
+-- where uid is { mapID, x, y, title = ..., source = ... } and anything this
+-- addon made has source "WayBook". The key is the string the old note, tag
+-- and visit tables used, so it is read straight off the table index and no
+-- TomTom function is called. TomTom's tables are only read, never written.
+--
+-- The flag is set only on a run that saw TomTom's table. Someone who upgrades
+-- while TomTom is uninstalled or disabled has their waypoints sitting in its
+-- saved file, and the first login with TomTom back must still find them.
+--------------------------------------------------------------------------
+
+local function ImportFromTomTom()
+    local profile = TomTom and TomTom.waypointprofile
+    if type(profile) ~= "table" then return end
+
+    local imported, orphans = 0, 0
+
+    -- A ledger of keys already brought across, written as each one lands. It
+    -- only matters when a run dies partway: the flag below is still unset, so
+    -- the next login tries again, and without this it would import everything
+    -- it already had a second time. A completed run deletes the ledger, so it
+    -- costs nothing in the saved file for anyone whose import went cleanly.
+    local done = WayBookDB.importedKeys or {}
+    WayBookDB.importedKeys = done
+
+    -- The ledger alone is not enough. A record reaches the store before the
+    -- ledger entry is written, so a failure in that gap would leave the next
+    -- run importing it a second time. Writing the ledger first only trades the
+    -- duplicate for a lost waypoint, which is the worse of the two. So the
+    -- store itself is asked as well: these coordinates are copied across
+    -- untouched, which makes an exact match on map, position and title proof
+    -- that a previous run already brought this one over.
+    local function alreadyHeld(mapID, x, y, title)
+        local group = StoreAll()[mapID]
+        if not group then return nil end
+        for _, wp in pairs(group) do
+            if wp[2] == x and wp[3] == y and wp.title == title then return wp end
+        end
+        return nil
+    end
+
+    -- Carries a waypoint's note, tags, faction and visit record from the key TomTom
+    -- filed it under onto the record that now holds it. Returns nothing; the
+    -- old key is left empty either way, so the orphan sweep has nothing to
+    -- find.
+    local function moveMetadata(oldKey, wp)
+        local old = { id = oldKey }
+        local note, tags = GetNote(old), GetTags(old)
+        if note then SetNote(wp, note) end
+        if tags and #tags > 0 then SetTags(wp, tags) end
+        local faction = GetFaction(old)
+        if faction then SetFaction(wp, faction) end
+        local visits = WayBookDB.visits
+        local record = visits and visits[oldKey]
+        if record and not (visits and visits[wp.id]) then
+            visits[wp.id] = { count = record.count, last = record.last }
+        end
+        SetNote(old, nil)
+        SetTags(old, nil)
+        SetFaction(old, nil)
+        ClearVisits(old)
+        done[oldKey] = true
+    end
+
+    local candidates = 0
+
+    local ok = pcall(function()
+        -- Collect first, so the store is not changed while TomTom's table is
+        -- being walked.
+        local found, rescue = {}, {}
+        for mapKey, group in pairs(profile) do
+            if type(group) == "table" then
+                for key, uid in pairs(group) do
+                    if type(uid) == "table" and uid.source == "WayBook"
+                        and type(uid[2]) == "number" and type(uid[3]) == "number" then
+                        local mapID = type(mapKey) == "number" and mapKey or uid[1]
+                        if type(mapID) == "number" then
+                            candidates = candidates + 1
+                            if not done[key] then
+                                -- Already in the store but not in the ledger
+                                -- means a previous run put the record there
+                                -- and died before moving its note and tags.
+                                -- Re-adding it would duplicate the waypoint;
+                                -- ignoring it would let the orphan sweep below
+                                -- throw that metadata away. So reunite them.
+                                local held = alreadyHeld(mapID, uid[2], uid[3], uid.title)
+                                if held then
+                                    rescue[#rescue + 1] = { key = key, wp = held }
+                                else
+                                    found[#found + 1] = { key = key, mapID = mapID, uid = uid }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        for _, item in ipairs(rescue) do
+            moveMetadata(item.key, item.wp)
+        end
+
+        for _, item in ipairs(found) do
+            local uid = item.uid
+            local wp = StoreAdd(item.mapID, uid[2], uid[3], uid.title or "Unknown waypoint")
+            local old = { id = item.key }
+
+            SetNote(wp, GetNote(old))
+            SetTags(wp, GetTags(old))
+            SetFaction(wp, GetFaction(old))
+            -- No setter exists for a visit record, so it is moved by hand.
+            local visits = WayBookDB.visits
+            local record = visits and visits[item.key]
+            if record then
+                visits[wp.id] = { count = record.count, last = record.last }
+            end
+
+            SetNote(old, nil)
+            SetTags(old, nil)
+            SetFaction(old, nil)
+            ClearVisits(old)
+            done[item.key] = true
+            imported = imported + 1
+        end
+
+        -- Whatever is left under a key no record uses belongs to a waypoint
+        -- TomTom no longer holds, usually after its "remove all".
+        local live = {}
+        for _, group in pairs(StoreAll()) do
+            for id in pairs(group) do live[id] = true end
+        end
+        local stale = {}
+        for _, tbl in ipairs({ WayBookDB.notes or {}, WayBookDB.tags or {}, WayBookDB.visits or {},
+                               WayBookDB.factions or {} }) do
+            for key in pairs(tbl) do
+                if not live[key] then stale[key] = true end
+            end
+        end
+        for key in pairs(stale) do
+            local old = { id = key }
+            SetNote(old, nil)
+            SetTags(old, nil)
+            SetFaction(old, nil)
+            ClearVisits(old)
+            orphans = orphans + 1
+        end
+        PruneUnusedTagDefinitions()
+    end)
+
+    if not ok then
+        Print("The waypoints saved in TomTom could not be read, so they were not brought across. WayBook will try again at the next login.")
+        return
+    end
+
+    WayBookDB.tomtomImported = true
+    WayBookDB.importedKeys = nil
+    if imported == 0 then
+        if candidates > 0 then
+            -- An earlier run got them all and then fell over before it could
+            -- say so. Saying "none found" here would read as data loss.
+            Print(("Your %d saved waypoint%s %s already here. Nothing left to bring across.")
+                :format(candidates, candidates == 1 and "" or "s", candidates == 1 and "was" or "were"))
+        else
+            Print("No WayBook waypoints were found in TomTom, so there was nothing to bring across.")
+        end
+    else
+        local msg = ("Brought %d waypoint%s across from TomTom."):format(imported, imported == 1 and "" or "s")
+        if orphans > 0 then
+            msg = msg .. (" Dropped notes and visits for %d waypoint%s TomTom no longer holds."):format(orphans, orphans == 1 and "" or "s")
+        end
+        Print(msg)
+    end
+end
+
+--------------------------------------------------------------------------
 -- Distance
 --
--- TomTom's GetVectorToWaypoint bails out when the waypoint is not registered,
--- when hbd cannot place the player, or when the player and the waypoint sit in
--- different instances, so a nil answer means "another continent, or inside an
--- instance" rather than "very far away". Those entries get a dash and are
--- parked at the end of a nearest-first sort.
+-- Nil comes back when hbd cannot place the player, when it cannot place the
+-- waypoint's map, or when the player and the waypoint sit in different
+-- instances, so a nil answer means "another continent, or inside an instance"
+-- rather than "very far away". Those entries get a dash and are parked at the
+-- end of a nearest-first sort.
 --------------------------------------------------------------------------
 
 K.UNKNOWN_DISTANCE = math.huge
 
 local function DistanceTo(uid)
-    if not (TomTom and TomTom.GetDistanceToWaypoint) then return nil end
-    local ok, dist = pcall(TomTom.GetDistanceToWaypoint, TomTom, uid)
-    if not ok then return nil end
-    return dist
+    if type(uid) ~= "table" then return nil end
+    local pX, pY, pInstance = hbd:GetPlayerWorldPosition()
+    local wX, wY, wInstance = hbd:GetWorldCoordinatesFromZone(uid[2], uid[3], uid[1])
+    if not (pX and pY and wX and wY) or pInstance ~= wInstance then return nil end
+    return (hbd:GetWorldDistance(wInstance, pX, pY, wX, wY))
 end
 
 local function DistanceText(dist)
@@ -519,10 +895,11 @@ end
 --------------------------------------------------------------------------
 -- Fonts
 --
--- Scoped to the list contents only. Buttons, checkboxes and sliders keep the
--- stock Blizzard sizes: their layouts are built around fixed heights and fixed
--- vertical spacing, so resizing their labels overflows the widgets and pushes
--- rows into each other. The list is the only part that reflows.
+-- Scoped to the list contents only. Buttons, checkboxes and sliders keep a fixed
+-- offset from the stock Blizzard sizes (K.UI_FONT_DELTA, applied once by GrowOnce):
+-- their layouts are built around fixed heights and fixed vertical spacing, so
+-- following the slider would overflow the widgets and push rows into each other.
+-- The list is the only part that reflows.
 --
 -- The size is absolute, never relative. An earlier version read the current
 -- size back with GetFont() and added an offset, but SetFontObject does not
@@ -575,6 +952,12 @@ local function ShrinkOnce(fs, delta)
     end
 end
 
+-- Chrome labels come from Blizzard font objects at fixed sizes. This lifts
+-- one by K.UI_FONT_DELTA at build time, the same way ShrinkOnce trims one.
+local function GrowOnce(fs)
+    ShrinkOnce(fs, K.UI_FONT_DELTA)
+end
+
 -- One comparator for both list modes so a reversed sort flips zones and labels
 -- together rather than only one of them.
 local function Ascending(a, b)
@@ -598,6 +981,17 @@ local function CompareEntries(a, b)
         if av ~= bv then
             if SortDescending() then return av < bv end
             return av > bv
+        end
+    end
+
+    -- A waypoint with no faction sinks whichever way the sort runs. Reverse
+    -- flips the order of the named factions only, so the blanks never climb
+    -- above them.
+    if mode == "faction" then
+        if a.faction ~= b.faction then
+            if not a.faction then return false end
+            if not b.faction then return true end
+            return Ascending(a.faction, b.faction)
         end
     end
 
@@ -666,6 +1060,7 @@ end
 -- The "Untagged" bucket exists so an entry with no tags still shows up under
 -- a header when grouped that way, instead of vanishing.
 K.UNTAGGED = "Untagged"
+K.NO_FACTION = "No faction"
 
 -- Only ever computes zone-based grouping: every waypoint has exactly one
 -- zone, so a single groupKey/color per entry is unambiguous there. Tag
@@ -678,33 +1073,14 @@ local function Collect()
     wipe(zoneNearest)
     entryTotal = 0
 
-    local store = TomTom and TomTom.waypoints
-    if not store then return end
-
-    for mapID, group in pairs(store) do
+    for mapID, group in pairs(StoreAll()) do
         local zone = ZoneName(mapID)
         for _, uid in pairs(group) do
-            -- The book holds what WayBook put there, and nothing else.
-            --
-            -- This used to filter on `persistent ~= false`, on the theory that
-            -- a persistent waypoint is a place someone chose to keep. That was
-            -- wrong in practice: Questie's quest objectives come through TomTom
-            -- as persistent waypoints, so they sat in the book alongside real
-            -- saves, collected visit records from the arrive watcher, and made
-            -- up 66 of the 124 entries on the test character. Dave's ruling on
-            -- 2026-09-10: "Only waypoints made from within WayBook should be
-            -- tracked." A bare /way typed at the chat box does not belong here
-            -- either.
-            --
-            -- `source` rather than `from`, and the difference matters: `source`
-            -- has been set on every WayBook add since 1.26.3, while `from`
-            -- only arrived in 1.27.0, so filtering on `from` would hide every
-            -- waypoint an existing user saved before that version. TomTom
-            -- copies opts onto the stored uid (TomTom.lua:995-1002) and writes
-            -- the whole uid to waypointprofile (TomTom.lua:1014), so a plain
-            -- string field survives a logout - which is also why
-            -- ApplyKeepOnArrivalToOwnWaypoints has been able to rely on this
-            -- same test all along.
+            -- The book holds what WayBook put there, and nothing else. Dave's
+            -- ruling on 2026-09-10: "Only waypoints made from within WayBook
+            -- should be tracked." The store only receives records WayBook
+            -- builds, so this is a guard: a record without the field is not
+            -- one WayBook made.
             --
             -- Skipped entirely rather than filtered later: they never reach
             -- entryTotal, the zone counts or the search.
@@ -718,7 +1094,7 @@ local function Collect()
                 -- promises rows the search has taken away.
                 if Matches(title, zone, note, tagText) then
                     local count, last = GetVisits(uid)
-                    -- Read once per rebuild. The sort would otherwise ask TomTom
+                    -- Read once per rebuild. The sort would otherwise measure
                     -- again on every comparison, and a distance that shifts partway
                     -- through a sort makes the comparator inconsistent.
                     local dist = DistanceTo(uid)
@@ -734,6 +1110,7 @@ local function Collect()
                         visits    = count,
                         lastVisit = last,
                         distance  = dist,
+                        faction   = GetFaction(uid),
                     }
                     zoneCounts[zone] = (zoneCounts[zone] or 0) + 1
                     local nearest = zoneNearest[zone]
@@ -777,7 +1154,7 @@ end
 
 -- The one canonical /way line for an entry. Shared by the delete undo hint,
 -- the export dump and the share popup, so all three stay in the same format
--- TomTom itself accepts.
+-- the /way command takes.
 local function WayCommand(entry)
     return ("/way %s %.1f %.1f %s"):format(entry.zone, entry.x, entry.y, entry.title)
 end
@@ -849,11 +1226,14 @@ end
 -- picking a single alphabetically-first home the way an earlier cut of this
 -- did. Each appearance is the same shared entry table, just referenced from
 -- more than one row - clicking any of them acts on the one real waypoint.
-local function BuildTagDisplay()
+--
+-- Faction grouping needs the same bucketing, ordering and collapse handling
+-- with a different idea of which headers an entry sits under, so the body
+-- takes that as a callback instead of existing twice.
+local function BuildGroupedDisplay(MemberOf)
     local groups = {}
     for _, e in ipairs(entries) do
-        local memberOf = (#e.tags > 0) and e.tags or { K.UNTAGGED }
-        for _, tagName in ipairs(memberOf) do
+        for _, tagName in ipairs(MemberOf(e)) do
             local g = groups[tagName]
             if not g then
                 g = { entries = {} }
@@ -898,6 +1278,18 @@ local function BuildTagDisplay()
     end
 end
 
+local function BuildTagDisplay()
+    BuildGroupedDisplay(function(e)
+        return (#e.tags > 0) and e.tags or { K.UNTAGGED }
+    end)
+end
+
+local function BuildFactionDisplay()
+    BuildGroupedDisplay(function(e)
+        return { e.faction or K.NO_FACTION }
+    end)
+end
+
 -- Flatten into the actual list of lines to draw: headers plus entries when
 -- grouped by zone (one groupKey per entry, straight off Collect()) or by tag
 -- (many-to-many, see BuildTagDisplay), a plain alphabetical run of entries
@@ -923,6 +1315,11 @@ local function BuildDisplay()
         return
     end
 
+    if mode == "faction" then
+        BuildFactionDisplay()
+        return
+    end
+
     local lastGroup
     for _, e in ipairs(entries) do
         if e.groupKey ~= lastGroup then
@@ -942,11 +1339,10 @@ local function BuildDisplay()
     end
 end
 
--- e.color cycles per distinct group, and the group is whichever axis is
--- currently active (zone or tag) - see Collect(). It is only safe to tint the
--- Zone segment with it while zone actually is that axis; grouped by tag,
--- e.color identifies a tag instead, and painting the zone name with a tag's
--- color would misidentify it.
+-- e.color is the palette color the headers carry while zone is the grouping
+-- axis. Under any other axis the headers are colored by that axis instead, so
+-- a zone name still wearing its own color reads as a header color belonging to
+-- something it has nothing to do with. Grey it in those modes.
 K.COLOR_ZONE_FALLBACK = "|cff8899aa"
 
 local function RowText(e)
@@ -955,8 +1351,11 @@ local function RowText(e)
     -- Tags never join this line - see the Tags section for why they render
     -- as their own badges under the row instead.
     if ShowZone() then
-        local zoneColor = GroupByTag() and K.COLOR_ZONE_FALLBACK or ("|cff" .. e.color)
+        local zoneColor = GroupByZone() and ("|cff" .. e.color) or K.COLOR_ZONE_FALLBACK
         parts[#parts + 1] = zoneColor .. e.zone .. "|r"
+    end
+    if ShowFaction() and e.faction then
+        parts[#parts + 1] = K.COLOR_FACTION .. e.faction .. "|r"
     end
     if ShowCoords() then
         parts[#parts + 1] = ("%s(%.1f, %.1f)|r"):format(K.COLOR_COORDS, e.x, e.y)
@@ -977,88 +1376,65 @@ end
 -- Actions
 --------------------------------------------------------------------------
 
--- Clear-on-arrival lives in TomTom's profile and is baked into each waypoint's
--- callbacks when it is created, so existing waypoints have to be rebuilt for a
--- change to take hold. ReloadWaypoints does that in place, no UI reload needed.
--- TomTom:AddWaypoint always resolves cleardistance to a concrete number and
--- freezes it onto that specific waypoint at creation time - it only ever
--- falls back to the live profile setting when a waypoint doesn't already
--- have one.
---
--- This used to be implemented by mutating TomTom.profile.persistence.cleardistance
--- itself (the shared global every addon's waypoints fall back to when they
--- don't set their own). That broke other addons' own arrival-clearing: any
--- addon that adds a waypoint without setting its own cleardistance silently
--- inherited whatever WayBook set the global to, so "Keep waypoints on arrival"
--- stopped their waypoints from clearing when you reached them as well. Fix:
--- only ever freeze cleardistance on waypoints WayBook created (source == "WayBook",
--- set at creation in AddTargetWaypoint/RenameWaypoint) and leave the shared
--- global at its normal default, so any other addon's waypoints keep behaving
--- exactly as if WayBook didn't exist.
-local function ApplyKeepOnArrivalToOwnWaypoints()
-    local store = TomTom and TomTom.waypoints
-    if not store then return end
-    local dist = WayBookDB.keepOnArrival and 0
-        or (WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE)
-    for _, group in pairs(store) do
-        for _, uid in pairs(group) do
-            if uid.source == "WayBook" then
-                uid.cleardistance = dist
-            end
-        end
-    end
+-- Aims the arrow at wp without touching the arrive-and-clear watcher, so it can
+-- also refresh an arrow that is already pointing there.
+local function SetArrow(wp)
+    if not WayBookArrow then return end
+    -- The same distance the watcher judges arrival by. These were two
+    -- separate numbers while TomTom owned the clearing, and the one this read
+    -- lost its writer when that went, so it sat on a hardcoded 10 and ignored
+    -- the slider.
+    -- Always 0, so the arrow module never clears itself. Arrival belongs to
+    -- WatchArrow, which has the guards that matter: it will not fire for an
+    -- arrow set while you were already standing there, or while you fly over.
+    -- The "Clear arrow within" slider is the one control, and 0 there turns
+    -- arrival clearing off entirely.
+    local arrival = 0
+    WayBookArrow:Set(wp[1], wp[2], wp[3], wp.title, arrival)
 end
 
-local function SetKeepOnArrival(keep)
-    if not (TomTom and TomTom.profile) then return end
-
-    WayBookDB.keepOnArrival = keep and true or false
-    ApplyKeepOnArrivalToOwnWaypoints()
-    TomTom:ReloadWaypoints()
-end
-
--- Defaults on when the key is missing entirely, which covers the window
--- before PLAYER_LOGIN has run and the case where TomTom never loaded and the
--- login handler returned early without setting it.
-local function KeepOnArrivalEnabled()
-    return Setting("keepOnArrival", true)
+-- Every path that points the arrow at a waypoint comes through here, because
+-- activeArrow is how the watcher knows what to judge.
+local function PointArrowAt(wp)
+    if not WayBookArrow then return end
+    SetArrow(wp)
+    activeArrow = wp
+    StartWatching()
 end
 
 local function ActivateWaypoint(entry)
-    if not (TomTom and TomTom.SetCrazyArrow) then return end
-    -- SetCrazyArrow itself never fails or returns anything - it happily sets
-    -- active_point on a waypoint the arrow can never actually reach, and only
-    -- the crazy arrow's own OnUpdate later discovers that (GetDistanceToWaypoint
-    -- comes back nil) and silently hides itself, forever, with no message.
-    -- Same nil check the row's own hover tooltip already uses for "Not on this
-    -- continent" - checking it here first catches the failure before claiming
-    -- success instead of after the arrow has already gone quietly missing.
+    if not WayBookArrow then return end
+    -- An arrow aimed at a waypoint it cannot measure to has nothing to show and
+    -- would sit hidden with no message. DistanceTo comes back nil in that case,
+    -- the same nil check the row's own hover tooltip uses for "Not on this
+    -- continent", so checking it here reports the failure instead of leaving
+    -- the arrow quietly missing.
     if not DistanceTo(entry.uid) then
         Print(("%s (%s) is on another continent - the arrow can't reach it.")
             :format(entry.title, entry.zone))
         return
     end
-    TomTom:SetCrazyArrow(entry.uid, TomTom.profile.arrow.arrival, entry.title)
+    PointArrowAt(entry.uid)
+    return true
 end
 
 local function DeleteWaypoint(entry)
-    if not (TomTom and TomTom.RemoveWaypoint) then return end
     local undo = WayCommand(entry)
     SetNote(entry.uid, nil)
     SetTags(entry.uid, nil)
+    SetFaction(entry.uid, nil)
     ClearVisits(entry.uid)
-    TomTom:RemoveWaypoint(entry.uid)
+    if activeArrow == entry.uid then ClearArrow() end
+    StoreRemove(entry.uid)
     PruneUnusedTagDefinitions()
     Print(("Removed %s. Re-add with: %s"):format(entry.title, undo))
 end
 
--- TomTom stores each waypoint under a key built from map, x, y AND title
--- (GetKeyArgs in TomTom.lua), so editing uid.title in place would orphan the
--- entry under its old key. A rename has to be a remove followed by an add.
--- Returns the waypoint's current uid on every path except "it's gone" (nil),
--- including the no-op ones, so a caller that keeps its own reference to a
--- waypoint (the Edit window does) can stay pointed at the right one across a
--- rename, which - see below - always changes the underlying uid.
+-- Updates the title in place. Notes, tags and visits hang off the waypoint's id,
+-- which a rename does not touch, so there is nothing to carry across.
+-- Returns the waypoint on every path except "it's gone" (nil), including the
+-- no-op ones, so a caller that keeps its own reference to a waypoint (the Edit
+-- window does) can tell whether it is still editing a live one.
 local function RenameWaypoint(entry, newTitle)
     newTitle = (newTitle or ""):match("^%s*(.-)%s*$")
     if newTitle == "" then
@@ -1067,116 +1443,43 @@ local function RenameWaypoint(entry, newTitle)
     end
     if newTitle == entry.title then return entry.uid end
 
-    local uid = entry.uid
-    if not TomTom:IsValidWaypoint(uid) then
+    local wp = entry.uid
+    if not StoreIsValid(wp) then
         Print("That waypoint no longer exists.")
         return nil
     end
 
-    local m, x, y = uid[1], uid[2], uid[3]
-    local wasActive = (activeArrow == uid)
-    local oldTitle = entry.title
-    local note = GetNote(uid)
-    local tags = GetTags(uid)
-    local visitCount, visitLast = GetVisits(uid)
-
-    SetNote(uid, nil)
-    SetTags(uid, nil)
-    ClearVisits(uid)
-    TomTom:RemoveWaypoint(uid)
-    local newUid = TomTom:AddWaypoint(m, x, y, {
-        title        = newTitle,
-        source       = "WayBook",
-        from         = "WayBook",
-        persistent   = true,
-        crazy        = false,
-        minimap_icon  = K.MINIMAP_ICON,
-        worldmap_icon = K.WORLDMAP_ICON,
-        minimap_icon_size  = K.MINIMAP_ICON_SIZE,
-        worldmap_icon_size = K.WORLDMAP_ICON_SIZE,
-        cleardistance = KeepOnArrivalEnabled() and 0
-            or (WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE),
-    })
-
-    if newUid then
-        if note then SetNote(newUid, note) end
-        if #tags > 0 then SetTags(newUid, tags) end
-        if visitCount > 0 then
-            WayBookDB.visits = WayBookDB.visits or {}
-            WayBookDB.visits[NoteKey(newUid)] = { count = visitCount, last = visitLast }
-        end
-    end
-
-    -- Removing the old one dropped the arrow, so put it back on the new entry.
-    if wasActive and newUid then
-        TomTom:SetCrazyArrow(newUid, TomTom.profile.arrow.arrival, newTitle)
-    end
-
-    return newUid
+    StoreSetTitle(wp, newTitle)
+    -- The arrow keeps its own copy of the title.
+    if activeArrow == wp then SetArrow(wp) end
+    return wp
 end
 
--- Moving a waypoint is the same remove-then-add problem as renaming it, and
--- for the same reason: TomTom's key is built from map, x, y AND title, so x
--- and y cannot be edited in place any more than the title can. Returns the
--- current uid on every path except "it's gone", exactly like RenameWaypoint,
--- so the Edit window can repoint itself and keep editing the same waypoint.
+-- Moves a waypoint in place, same returns as RenameWaypoint.
 --
--- newX and newY arrive as the 0-100 numbers the user actually typed; TomTom
--- stores fractions, hence the /100 at the point of the add.
-local function MoveWaypoint(entry, newX, newY)
-    local uid = entry.uid
-    if not TomTom:IsValidWaypoint(uid) then
+-- newX and newY arrive as the 0-100 numbers the user actually typed; the store
+-- keeps fractions, hence the /100 at the point of the update. newMapID is
+-- optional and defaults to the waypoint's own map.
+local function MoveWaypoint(entry, newX, newY, newMapID)
+    local wp = entry.uid
+    if not StoreIsValid(wp) then
         Print("That waypoint no longer exists.")
         return nil
     end
 
-    local m, oldX, oldY = uid[1], uid[2], uid[3]
+    local mapID = newMapID or wp[1]
     -- Compare at display precision. Reformatting an unchanged box to one
     -- decimal place otherwise reads as a move and needlessly rebuilds the
-    -- waypoint, dropping and restoring the arrow on the way through.
-    if ("%.1f"):format(newX) == ("%.1f"):format(oldX * 100)
-        and ("%.1f"):format(newY) == ("%.1f"):format(oldY * 100) then
-        return uid
+    -- pins and restarts the arrow's watcher.
+    if mapID == wp[1]
+        and ("%.1f"):format(newX) == ("%.1f"):format(wp[2] * 100)
+        and ("%.1f"):format(newY) == ("%.1f"):format(wp[3] * 100) then
+        return wp
     end
 
-    local title = entry.title
-    local wasActive = (activeArrow == uid)
-    local note = GetNote(uid)
-    local tags = GetTags(uid)
-    local visitCount, visitLast = GetVisits(uid)
-
-    SetNote(uid, nil)
-    SetTags(uid, nil)
-    ClearVisits(uid)
-    TomTom:RemoveWaypoint(uid)
-    local newUid = TomTom:AddWaypoint(m, newX / 100, newY / 100, {
-        title        = title,
-        source       = "WayBook",
-        from         = "WayBook",
-        persistent   = true,
-        crazy        = false,
-        minimap_icon  = K.MINIMAP_ICON,
-        worldmap_icon = K.WORLDMAP_ICON,
-        minimap_icon_size  = K.MINIMAP_ICON_SIZE,
-        worldmap_icon_size = K.WORLDMAP_ICON_SIZE,
-        cleardistance = KeepOnArrivalEnabled() and 0
-            or (WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE),
-    })
-
-    if newUid then
-        if note then SetNote(newUid, note) end
-        if #tags > 0 then SetTags(newUid, tags) end
-        if visitCount > 0 then
-            WayBookDB.visits = WayBookDB.visits or {}
-            WayBookDB.visits[NoteKey(newUid)] = { count = visitCount, last = visitLast }
-        end
-    end
-
-    if wasActive and newUid then
-        TomTom:SetCrazyArrow(newUid, TomTom.profile.arrow.arrival, title)
-    end
-
-    return newUid
+    StoreSetPosition(wp, mapID, newX / 100, newY / 100)
+    if activeArrow == wp then PointArrowAt(wp) end
+    return wp
 end
 
 -- Held in an upvalue rather than passed through StaticPopup's data field,
@@ -1220,13 +1523,6 @@ function PromptEdit(entry)
     editFrame:Show()
 end
 
--- WoW exposes no API for another unit's world position: UnitPosition only
--- answers for you and your own group, and returns nil for an NPC. So this
--- banks YOUR coordinates under the target's name, which is the same thing
--- when you are standing at the NPC. With no target, it saves your position
--- under a placeholder title and opens the Edit window straight into the
--- label field, rather than leaving it untitled - the button always adds
--- something, target or not.
 -- Ask the next Refresh to scroll this waypoint into view.
 --
 -- A brand-new waypoint can easily land inside a group the user has collapsed,
@@ -1240,10 +1536,10 @@ end
 -- time the window happened to open.
 -- Tags derived from whatever is currently targeted, applied once at the
 -- moment a waypoint is created from that target. Deliberately inline in
--- AddTargetWaypoint rather than on a hook: a hook on TomTom:AddWaypoint would
--- fire for every waypoint from every source, and these are only ever meant to
--- land on one you deliberately added from a target. Nothing on arrival, on
--- clicking a row, or on any other creation path touches tags.
+-- AddTargetWaypoint rather than in StoreAdd: the store is the one path every
+-- waypoint is created through, and these are only ever meant to land on one
+-- you deliberately added from a target. Nothing on arrival, on clicking a row,
+-- or on any other creation path touches tags.
 --
 -- UnitClassification is reliable on any targetable NPC. Note that it says
 -- nothing about what an NPC *does* - vendor, trainer, banker and the rest are
@@ -1461,7 +1757,7 @@ end
 
 function AutoTag.TargetAutoTags()
     local tags = {}
-    if not AutoTagEnabled() then return tags end
+    if not AutoTagEnabled() then return tags, nil end
 
     -- The option is called Auto-tag NPCs, and a player tooltip only looks
     -- like an NPC's by accident. Vandal / Teshuva / Level 7 Human (Player) /
@@ -1469,7 +1765,7 @@ function AutoTag.TargetAutoTags()
     -- where the faction goes, so a player target came back tagged with its
     -- guild name and its class. Nothing in a player tooltip describes a place
     -- worth saving, so the whole scan is skipped rather than picked apart.
-    if UnitIsPlayer("target") then return tags end
+    if UnitIsPlayer("target") then return tags, nil end
 
     if AutoTagRank() then
         for _, tagName in ipairs(AutoTag.CLASSIFICATION[UnitClassification("target") or ""] or {}) do
@@ -1481,12 +1777,15 @@ function AutoTag.TargetAutoTags()
     -- when neither is wanted. It still runs for Profession alone, because
     -- RoleFromSubtitle needs the faction name to cut "Tillers Quartermaster"
     -- down to "Quartermaster" even when the faction itself is not being tagged.
+    local factionResult
     if AutoTagFaction() or AutoTagProfession() then
         local faction, subtitle = AutoTag.ScanTargetTooltip()
         local factionTag = faction and AutoTag.StripArticle(faction)
 
+        -- Returned beside the tags and kept out of them: it fills the
+        -- waypoint's Faction field, where "Stormwind" cannot pass for a zone.
         if AutoTagFaction() and factionTag and factionTag ~= "" then
-            tags[#tags + 1] = factionTag
+            factionResult = factionTag
         end
 
         if AutoTagProfession() and subtitle then
@@ -1494,7 +1793,28 @@ function AutoTag.TargetAutoTags()
             if role then tags[#tags + 1] = role end
         end
     end
-    return tags
+    return tags, factionResult
+end
+
+-- The reputation pane is the starting list. Names already saved on waypoints
+-- are added to it, so a faction that has since dropped off the pane stays
+-- pickable and a saved value never shows as missing.
+local function FactionChoices()
+    local seen, list = {}, {}
+    local function add(name)
+        if type(name) == "string" and name ~= "" and not seen[name] then
+            seen[name] = true
+            list[#list + 1] = name
+        end
+    end
+    for name in pairs(AutoTag.KnownFactionNames()) do add(name) end
+    for _, name in pairs(WayBookDB.factions or {}) do add(name) end
+    table.sort(list, function(a, b)
+        local la, lb = a:lower(), b:lower()
+        if la ~= lb then return la < lb end
+        return a < b
+    end)
+    return list
 end
 
 local function ScrollToWaypoint(uid)
@@ -1512,43 +1832,36 @@ local function ScrollToWaypoint(uid)
         else
             for _, tagName in ipairs(tags) do SetCollapsed(tagName, nil) end
         end
+    elseif mode == "faction" then
+        SetCollapsed(GetFaction(uid) or K.NO_FACTION, nil)
     end
     pendingScrollUid = uid
 end
 
+-- WoW exposes no API for another unit's world position: UnitPosition only
+-- answers for you and your own group, and returns nil for an NPC. So this
+-- banks YOUR coordinates under the target's name, which is the same thing
+-- when you are standing at the NPC.
+--
+-- With no target there is nothing to name the waypoint after, so the Edit
+-- window opens on a draft at your position and the waypoint is created only
+-- if Save is clicked. With a target, the name is already known and the
+-- waypoint is saved outright.
 local function AddTargetWaypoint()
-    local m, x, y = TomTom:GetCurrentPlayerPosition()
+    local m, x, y = PlayerPosition()
     if not (m and x and y) then
         Print("Could not work out your position here.")
         return
     end
 
     if not UnitExists("target") then
-        local uid = TomTom:AddWaypoint(m, x, y, {
-            title        = "New waypoint",
-            source       = "WayBook",
-            from         = "WayBook",
-            persistent   = true,
-            crazy        = false,
-            minimap_icon  = K.MINIMAP_ICON,
-            worldmap_icon = K.WORLDMAP_ICON,
-            minimap_icon_size  = K.MINIMAP_ICON_SIZE,
-            worldmap_icon_size = K.WORLDMAP_ICON_SIZE,
-            cleardistance = KeepOnArrivalEnabled() and 0
-                or (WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE),
-        })
-        if uid then
-            pendingFlashUid = uid
-            -- Forward reference to the global defined with the tab strip, far
-            -- below. Adding a waypoint is almost always a keybind press, which
-            -- can land while any tab is up, and the new row is the whole point
-            -- of pressing it - so the window goes back to the list rather than
-            -- flashing a row nobody can see. Its own refresh consumes the
-            -- pending flash, so this has to come after that is armed.
-            SelectTab("list")
-            PromptEdit({ uid = uid, title = "New waypoint" })
-        end
-        return uid
+        -- A draft, not a waypoint: the Edit window opens on the player's
+        -- position and the waypoint is only created if Save is clicked, so
+        -- backing out leaves nothing in the list. The flash, the scroll and
+        -- the switch back to the list happen in the window's Save, since that
+        -- is the moment the row comes into being.
+        PromptEdit({ title = "", mapID = m, x = x, y = y })
+        return
     end
 
     local name = UnitName("target")
@@ -1559,22 +1872,11 @@ local function AddTargetWaypoint()
 
     -- Read while the target is definitely still selected, before anything
     -- else happens.
-    local autoTags = AutoTag.TargetAutoTags()
+    local autoTags, autoFaction = AutoTag.TargetAutoTags()
 
-    local uid = TomTom:AddWaypoint(m, x, y, {
-        title        = name,
-        source       = "WayBook",
-        from         = "WayBook",
-        persistent   = true,
-        crazy        = false,   -- you are already standing on it
-        minimap_icon  = K.MINIMAP_ICON,
-        worldmap_icon = K.WORLDMAP_ICON,
-        minimap_icon_size  = K.MINIMAP_ICON_SIZE,
-        worldmap_icon_size = K.WORLDMAP_ICON_SIZE,
-        cleardistance = KeepOnArrivalEnabled() and 0
-            or (WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE),
-    })
+    local uid = StoreAdd(m, x, y, name)
     if uid then
+        SetFaction(uid, autoFaction)
         -- Through DefineTag so the master list picks them up with its usual
         -- case-insensitive dedup - an existing "rare" is reused rather than
         -- sitting alongside a second "Rare".
@@ -1592,7 +1894,7 @@ local function AddTargetWaypoint()
         pendingFlashUid = uid
         -- See the note in the no-target branch: last, so the refresh it runs
         -- is the one that scrolls to the new row and starts its flash.
-        SelectTab("list")
+        WayBook:Refresh()
         if #applied > 0 then
             Print(("Saved %s. Tagged %s."):format(name, table.concat(applied, ", ")))
         else
@@ -1602,11 +1904,10 @@ local function AddTargetWaypoint()
     return uid
 end
 
-local function ClearArrow()
-    if TomTom:IsCrazyArrowEmpty() then
-        return
-    end
-    TomTom:SetCrazyArrow(nil)
+function ClearArrow()
+    if WayBookArrow and not WayBookArrow:IsEmpty() then WayBookArrow:Clear() end
+    activeArrow = nil
+    StartWatching()
 end
 
 local function MinimapShown()
@@ -1642,13 +1943,14 @@ end
 --------------------------------------------------------------------------
 -- Arrive-and-clear
 --
--- TomTom only ever drops the arrow as a side effect of deleting the waypoint
--- (_both_clear_distance in TomTom.lua calls RemoveWaypoint). This watches the
--- arrow's own target and clears just the arrow, leaving the waypoint in place.
+-- Watches the arrow's own target, records the visit when you reach it, and
+-- clears just the arrow at the Arrive distance, leaving the waypoint in place.
+-- The arrow can also clear itself on arriving, depending on "Keep waypoints on
+-- arrival". Either side leaves activeArrow empty, so whichever comes second
+-- finds nothing to do.
 --------------------------------------------------------------------------
 
 local leftTheArea, visitRecorded, sinceCheck = false, false, 0
-local StartWatching
 
 local function StopWatching()
     WayBook:SetScript("OnUpdate", nil)
@@ -1659,13 +1961,13 @@ local function WatchArrow(_, elapsed)
     if sinceCheck < K.CHECK_INTERVAL then return end
     sinceCheck = 0
 
-    if type(activeArrow) ~= "table" or not TomTom:IsValidWaypoint(activeArrow) then
+    if type(activeArrow) ~= "table" or not StoreIsValid(activeArrow) then
         StopWatching()
         return
     end
 
     -- nil means another continent or an instance, so there is nothing to judge.
-    local dist = TomTom:GetDistanceToWaypoint(activeArrow)
+    local dist = DistanceTo(activeArrow)
     if not dist then return end
 
     local threshold = ArriveDistance()
@@ -1674,8 +1976,8 @@ local function WatchArrow(_, elapsed)
         return
     end
 
-    -- Same two guards TomTom uses: don't fire if the arrow was set while we
-    -- were already standing there, and don't fire while flying over.
+    -- Two guards: don't fire if the arrow was set while we were already
+    -- standing there, and don't fire while flying over.
     if not leftTheArea or UnitOnTaxi("player") then return end
 
     if not visitRecorded and dist <= K.VISIT_DISTANCE then
@@ -1686,7 +1988,7 @@ local function WatchArrow(_, elapsed)
     end
 
     if threshold > 0 and dist <= threshold then
-        TomTom:SetCrazyArrow(nil)
+        ClearArrow()
         StopWatching()
     end
 end
@@ -1702,15 +2004,6 @@ function StartWatching()
     else
         StopWatching()
     end
-end
-
-local function TrackArrow(_, uid)
-    activeArrow = (type(uid) == "table") and uid or nil
-    -- Corpse runs have their own sticky handling in TomTom. Leave them be.
-    if activeArrow and activeArrow.corpse then
-        activeArrow = nil
-    end
-    StartWatching()
 end
 
 --------------------------------------------------------------------------
@@ -1836,6 +2129,141 @@ local function LayoutBadges(row, tags)
     return K.BADGE_ROW_GAP + BadgeHeight()
 end
 
+-- Row selection. Keyed by the waypoint's id rather than by row: rows are
+-- recycled as the list scrolls and re-sorts, so a row is not the same thing
+-- from one refresh to the next, while the id is. Nothing clears it when the
+-- list rebuilds, so it survives a refresh, a re-sort and a search; a waypoint
+-- hidden by a search stays selected and shows that way when it comes back.
+--
+-- One table instead of several locals, since the chunk is close to Lua's limit
+-- of 200. ids is the set, anchor is the id the last plain click landed on and
+-- the start of the next shift-click's range.
+local selection = { ids = {}, anchor = nil }
+
+-- Repaints every visible row from the set. Cheap enough to call on every click
+-- and from the refresh loop, which is where recycled rows pick up the right
+-- state for whatever waypoint they now hold.
+function selection.Paint()
+    for _, row in ipairs(entryRows) do
+        local uid = row.entry and row.entry.uid
+        if uid and selection.ids[uid.id] then
+            row.selected:Show()
+        else
+            row.selected:Hide()
+        end
+    end
+    -- Whatever depends on there being a selection (the Save List button)
+    -- follows along. Every change to the set ends in a Paint, so this one call
+    -- covers click, shift-click and clear.
+    if selection.OnChange then selection.OnChange() end
+end
+
+function selection.Clear()
+    selection.ids = {}
+    selection.anchor = nil
+    selection.Paint()
+end
+
+-- A plain click selects just this row. Shift extends from the anchor to this
+-- row in the order the list is currently showing, which is the order in
+-- display: headers are skipped, and a waypoint listed under several tag
+-- headers appears several times, so the anchor copy nearest the clicked line
+-- is the one used. An anchor that is not on screen (filtered out by a search,
+-- or inside a folded group) leaves nothing to extend from, so that click falls
+-- back to a plain one.
+function selection.Click(row)
+    local uid = row.entry and row.entry.uid
+    if not uid then return end
+
+    if IsShiftKeyDown() and selection.anchor and row.displayIndex then
+        local from
+        for i, line in ipairs(display) do
+            if line.kind == "entry" and line.entry.uid.id == selection.anchor
+                and (not from or math.abs(i - row.displayIndex) < math.abs(from - row.displayIndex)) then
+                from = i
+            end
+        end
+        if from then
+            local lo, hi = math.min(from, row.displayIndex), math.max(from, row.displayIndex)
+            selection.ids = {}
+            for i = lo, hi do
+                local line = display[i]
+                if line.kind == "entry" then selection.ids[line.entry.uid.id] = true end
+            end
+            selection.Paint()
+            return
+        end
+    end
+
+    selection.ids = { [uid.id] = true }
+    selection.anchor = uid.id
+    selection.Paint()
+end
+
+-- New-waypoint flash. A waypoint you just saved can land anywhere in the list
+-- depending on the sort, the grouping and whatever is in the search box, so
+-- the row blinks a few times to say "here".
+--
+-- A new waypoint gets the gold flash, once per waypoint, ever: pendingFlashUid
+-- is set at creation and cleared by the refresh that starts the sequence, and
+-- nothing re-arms it. Setting the arrow reuses the same sequence in blue, so
+-- the colour is a parameter of each flash rather than fixed on the row. This
+-- block sits ahead of the row construction because the row's double-click
+-- handler starts it.
+K.FLASH_COLOR    = { 1, 0.92, 0.55 }
+K.FLASH_ALPHA    = 0.4
+K.FLASH_COUNT    = 3
+K.FLASH_INTERVAL = 0.25   -- on for one, off for the next: a flash every 0.5s
+-- A second flash for setting the arrow. Sky blue sits well away from the pale
+-- gold on the dark row background, so the two never read as the same event.
+K.FLASH_ARROW_COLOR = { 0.3, 0.62, 1 }
+
+local flashUid, flashTicker
+
+local function HideAllFlashes()
+    for _, row in ipairs(entryRows) do
+        if row.flash then row.flash:Hide() end
+    end
+end
+
+local function StopFlash()
+    if flashTicker then
+        flashTicker:Cancel()
+        flashTicker = nil
+    end
+    flashUid = nil
+    HideAllFlashes()
+end
+
+local function StartFlash(uid, color)
+    StopFlash()
+    if not uid then return end
+    flashUid = uid
+    color = color or K.FLASH_COLOR
+
+    local tick = 0
+    flashTicker = C_Timer.NewTicker(K.FLASH_INTERVAL, function()
+        tick = tick + 1
+        HideAllFlashes()
+
+        if tick % 2 == 1 then
+            -- The owning row is looked up fresh on every tick rather than
+            -- captured once. Rows are recycled, and a rebuild can land in the
+            -- middle of the sequence - the distance ticker alone fires one a
+            -- second - which would otherwise leave the flash on some unrelated
+            -- waypoint that inherited the frame.
+            for _, row in ipairs(entryRows) do
+                if row:IsShown() and row.entry and row.entry.uid == flashUid then
+                    Tint(row.flash, color[1], color[2], color[3], K.FLASH_ALPHA)
+                    row.flash:Show()
+                end
+            end
+        end
+
+        if tick >= K.FLASH_COUNT * 2 then StopFlash() end
+    end, K.FLASH_COUNT * 2)
+end
+
 local function AcquireEntryRow(index)
     local row = entryRows[index]
     if row then return row end
@@ -1891,7 +2319,17 @@ local function AcquireEntryRow(index)
     Tint(row.highlight, 1, 1, 1, 0.12)
     row.highlight:Hide()
 
-    -- The new-waypoint flash. On BORDER rather than BACKGROUND so it reads
+    -- Selection. BACKGROUND like the hover highlight but a sublevel above it,
+    -- so a selected row under the pointer shows both, and still below the
+    -- flash on BORDER and the text on ARTWORK. Violet, which neither the white
+    -- hover nor the gold and blue flashes use.
+    row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    row.selected:SetAllPoints()
+    Tint(row.selected, 0.6, 0.4, 1, 0.3)
+    row.selected:Hide()
+
+    -- The flash, gold for a new waypoint or blue for the arrow (StartFlash
+    -- tints it per flash; this is only the starting colour). On BORDER rather than BACKGROUND so it reads
     -- over the hover highlight when both happen at once, and still sits under
     -- ARTWORK, where the row's own text lives. Tag badges are child frames, so
     -- they draw above every layer here regardless.
@@ -1908,6 +2346,9 @@ local function AcquireEntryRow(index)
         GameTooltip:AddLine(e.title, 0.25, 1, 0.25)
         if e.tags and #e.tags > 0 then
             GameTooltip:AddLine(table.concat(e.tags, ", "), HexToRGB(K.COLOR_TAG))
+        end
+        if e.faction then
+            GameTooltip:AddLine(e.faction, HexToRGB(K.COLOR_FACTION:sub(5)))
         end
         GameTooltip:AddLine(e.zone, 0.8, 0.8, 0.8)
         GameTooltip:AddLine(("%.1f, %.1f"):format(e.x, e.y), 1, 1, 1)
@@ -1930,9 +2371,9 @@ local function AcquireEntryRow(index)
             GameTooltip:AddLine(note, 1, 0.82, 0, true)
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Left-click to set the arrow", 0.6, 0.6, 0.6)
-        GameTooltip:AddLine("Shift-click to copy or share it", 0.6, 0.6, 0.6)
-        GameTooltip:AddLine("Right-click to edit it", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("Double-click to set the arrow", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("Click to select, Shift-click to select a range", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("Right-click to edit or share it", 0.6, 0.6, 0.6)
         GameTooltip:AddLine("The red minus deletes it", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -1946,10 +2387,28 @@ local function AcquireEntryRow(index)
         if not self.entry then return end
         if button == "RightButton" then
             PromptEdit(self.entry)
-        elseif IsShiftKeyDown() then
-            PromptShare(self.entry)
         else
-            ActivateWaypoint(self.entry)
+            selection.Click(self)
+        end
+    end)
+
+    -- Fires alongside OnClick, after the first click of the pair has already
+    -- selected the row. That ordering is wanted: the row is selected and the
+    -- arrow is set. The client's own double-click detection does the timing.
+    -- Feedback only follows a successful set, so a waypoint the arrow cannot
+    -- reach stays silent beyond ActivateWaypoint's own message.
+    row:SetScript("OnDoubleClick", function(self, button)
+        if button ~= "LeftButton" or not self.entry then return end
+        if not ActivateWaypoint(self.entry) then return end
+        if ArrowFlash() then
+            StartFlash(self.entry.uid, K.FLASH_ARROW_COLOR)
+        end
+        -- A soft chime rather than the UI click every checkbox in the game
+        -- already makes, which is too thin to register as "the arrow moved".
+        -- Present on all three clients; both the table and the field are
+        -- checked anyway, so one that lacks it gets silence, not an error.
+        if ArrowSound() and SOUNDKIT and SOUNDKIT.UI_ETHEREAL_WINDOW_OPEN then
+            PlaySound(SOUNDKIT.UI_ETHEREAL_WINDOW_OPEN)
         end
     end)
 
@@ -2044,61 +2503,6 @@ local function UpdateDistanceTicker()
     end
 end
 
--- New-waypoint flash. A waypoint you just saved can land anywhere in the list
--- depending on the sort, the grouping and whatever is in the search box, so
--- the row blinks a few times to say "here".
---
--- Once per waypoint, ever. pendingFlashUid is set at creation and cleared by
--- the refresh that starts the sequence, and nothing re-arms it.
-K.FLASH_COLOR    = { 1, 0.92, 0.55 }
-K.FLASH_ALPHA    = 0.4
-K.FLASH_COUNT    = 3
-K.FLASH_INTERVAL = 0.25   -- on for one, off for the next: a flash every 0.5s
-
-local flashUid, flashTicker
-
-local function HideAllFlashes()
-    for _, row in ipairs(entryRows) do
-        if row.flash then row.flash:Hide() end
-    end
-end
-
-local function StopFlash()
-    if flashTicker then
-        flashTicker:Cancel()
-        flashTicker = nil
-    end
-    flashUid = nil
-    HideAllFlashes()
-end
-
-local function StartFlash(uid)
-    StopFlash()
-    if not uid then return end
-    flashUid = uid
-
-    local tick = 0
-    flashTicker = C_Timer.NewTicker(K.FLASH_INTERVAL, function()
-        tick = tick + 1
-        HideAllFlashes()
-
-        if tick % 2 == 1 then
-            -- The owning row is looked up fresh on every tick rather than
-            -- captured once. Rows are recycled, and a rebuild can land in the
-            -- middle of the sequence - the distance ticker alone fires one a
-            -- second - which would otherwise leave the flash on some unrelated
-            -- waypoint that inherited the frame.
-            for _, row in ipairs(entryRows) do
-                if row:IsShown() and row.entry and row.entry.uid == flashUid then
-                    row.flash:Show()
-                end
-            end
-        end
-
-        if tick >= K.FLASH_COUNT * 2 then StopFlash() end
-    end, K.FLASH_COUNT * 2)
-end
-
 function WayBook:Refresh()
     UpdateDistanceTicker()
     if not frame or not frame:IsShown() then return end
@@ -2120,7 +2524,7 @@ function WayBook:Refresh()
     local y = 0
     local scrollTargetY
 
-    for _, line in ipairs(display) do
+    for displayIndex, line in ipairs(display) do
         if line.kind == "header" then
             usedHeader = usedHeader + 1
             local row = AcquireHeaderRow(usedHeader)
@@ -2175,6 +2579,7 @@ function WayBook:Refresh()
                 scrollTargetY = -y
             end
             row.entry = entry
+            row.displayIndex = displayIndex
             row.text:ClearAllPoints()
             if isQuest then
                 row.text:SetPoint("LEFT", row.questIcon, "RIGHT", K.QUEST_ICON_GAP, 0)
@@ -2206,6 +2611,7 @@ function WayBook:Refresh()
     end
 
     content:SetHeight(math.max(-y, 1))
+    selection.Paint()
 
     -- Consumed on the next refresh whether or not a row was actually found:
     -- a waypoint the search box currently filters out has no row to scroll
@@ -2246,8 +2652,8 @@ function WayBook:Refresh()
     end
 end
 
--- Several TomTom calls can fire in a burst; coalesce them into one refresh.
-local function QueueRefresh()
+-- Several store changes can fire in a burst; coalesce them into one refresh.
+function QueueRefresh()
     if refreshPending then return end
     refreshPending = true
     C_Timer.After(0, function()
@@ -2267,6 +2673,7 @@ local function MakeCheck(parent, name, label, x, y, getter, setter)
     local text = cb.Text or cb.text or _G[name .. "Text"]
     if text then
         text:SetText(label)
+        GrowOnce(text)
     end
     cb:SetScript("OnClick", function(self)
         setter(self:GetChecked() and true or false)
@@ -2294,6 +2701,9 @@ local function MakeSlider(parent, name, label, x, y, minV, maxV, step, getter, s
     local high  = _G[name .. "High"]
     if low  then low:SetText(tostring(minV)) end
     if high then high:SetText(tostring(maxV)) end
+    GrowOnce(title)
+    GrowOnce(low)
+    GrowOnce(high)
 
     s.Sync = function()
         local v = getter()
@@ -2310,6 +2720,11 @@ local function MakeSlider(parent, name, label, x, y, minV, maxV, step, getter, s
         setter(value)
     end)
 
+    -- Synced here as well as from RefreshOptions. The title text and the thumb
+    -- position are both written by Sync, so a slider that had never been synced
+    -- drew as a bare track with no label and no handle until it was clicked.
+    s.Sync()
+
     return s
 end
 
@@ -2324,6 +2739,7 @@ local function MakeSectionHeading(parent, x, y, text)
     local heading = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     heading:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     heading:SetText(text)
+    GrowOnce(heading)
     heading:SetTextColor(K.SECTION_HEADING_COLOR[1], K.SECTION_HEADING_COLOR[2], K.SECTION_HEADING_COLOR[3])
     return heading
 end
@@ -2365,10 +2781,24 @@ local function SyncTagColumn(grouping)
     end
 end
 
+-- Every header names the faction, so the Faction column would only repeat it.
+local function SyncFactionColumn(grouping)
+    if grouping then
+        if WayBookDB.factionColumnPreGroup == nil then
+            WayBookDB.factionColumnPreGroup = ShowFaction() and true or false
+        end
+        WayBookDB.showFaction = false
+    elseif WayBookDB.factionColumnPreGroup ~= nil then
+        WayBookDB.showFaction = WayBookDB.factionColumnPreGroup
+        WayBookDB.factionColumnPreGroup = nil
+    end
+end
+
 local function SetGroupMode(mode)
     WayBookDB.groupBy = mode
     SyncZoneColumn(mode == "zone")
     SyncTagColumn(mode == "tag")
+    SyncFactionColumn(mode == "faction")
 end
 
 -- At least one column has to stay visible or every row renders blank. Tags
@@ -2376,7 +2806,7 @@ end
 -- mutually-exclusive text columns.
 local function SetColumn(key, value)
     WayBookDB[key] = value
-    if not (ShowLabel() or ShowZone() or ShowCoords() or ShowVisits() or ShowDistance()) then
+    if not (ShowLabel() or ShowZone() or ShowCoords() or ShowVisits() or ShowDistance() or ShowFaction()) then
         WayBookDB.showLabel = true
         Print("At least one column has to stay on, so Label was switched back on.")
     end
@@ -2390,7 +2820,7 @@ local function BuildExportUI()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
 
     exportFrame = CreateFrame("Frame", "WayBookExportFrame", UIParent, template)
-    exportFrame:SetSize(480, 420)
+    exportFrame:SetSize(560, 470)
     exportFrame:SetBackdrop({
         bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -2405,8 +2835,8 @@ local function BuildExportUI()
     exportFrame:SetScript("OnDragStart", exportFrame.StartMoving)
     exportFrame:SetScript("OnDragStop", exportFrame.StopMovingOrSizing)
     exportFrame:SetClampedToScreen(true)
-    -- Strictly above the Options window's own "DIALOG" strata, not just equal
-    -- to it, since Options stays open behind this and same-strata ties do not
+    -- Strictly above the main window's own "DIALOG" strata, not just equal
+    -- to it, since the window stays open behind this and same-strata ties do not
     -- reliably favour whichever frame opened last. That was the whole bug: an
     -- opaque backdrop still loses to a same-strata frame that wins the tie.
     exportFrame:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -2418,6 +2848,7 @@ local function BuildExportUI()
     local title = exportFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     title:SetPoint("TOP", exportFrame, "TOP", 0, -16)
     title:SetText("WayBook Export")
+    GrowOnce(title)
 
     local close = CreateFrame("Button", nil, exportFrame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", exportFrame, "TOPRIGHT", -6, -6)
@@ -2437,6 +2868,7 @@ local function BuildExportUI()
 
     local box = scroll.EditBox
     box:SetFontObject(ChatFontNormal)
+    GrowOnce(box)
     box:SetScript("OnEscapePressed", function() exportFrame:Hide() end)
     -- Editable rather than read-only: a read-only EditBox on this client also
     -- refuses Ctrl+A/Ctrl+C, and nothing here ever reads the text back, so an
@@ -2461,9 +2893,670 @@ local function ToggleExport()
 end
 
 --------------------------------------------------------------------------
+-- Waypoint lists
+--
+-- A list is a named bundle of waypoint ids that can be handed to another
+-- WayBook user as plain text. Saved in WayBookDB.lists[name] as
+-- { name, comment, created, ids, imported }. It holds ids, never copies, so a
+-- waypoint deleted from the book just stops appearing in the lists that named
+-- it; nothing tries to keep the two in step. An imported list holds the ids
+-- the import created and is flagged, which is what lets "delete list and its
+-- waypoints" undo an import in one action without ever touching a waypoint
+-- the receiver already had.
+--
+-- The text format is WayBook's own and is meant to be read and hand-edited.
+-- Map ids are numeric rather than zone names, so a list survives a different
+-- client language:
+--
+--   WAYBOOK 1
+--   list: Klaxxi dailies
+--   comment: Everything for the Klaxxi grind
+--   --
+--   map: 376
+--   pos: 52.8 31.6
+--   title: Rik'kal the Dissector
+--   tags: Rare, Klaxxi
+--   note: Spawns near the pools
+--   --
+--   map: 376
+--   pos: 60.1 44.2
+--   title: Hisek the Swarmkeeper
+--
+-- Each field is "key: value" split at the FIRST colon, so a colon inside a
+-- title or note is safe. A note's line breaks travel as a literal backslash-n.
+-- Lists never go over chat: 255 characters is no use for this and it would
+-- flood the channel.
+--
+-- Everything lives on one table because the chunk is at Lua's 200-local limit.
+--------------------------------------------------------------------------
+
+local Lists = {}
+Lists.FORMAT = "WAYBOOK 1"
+
+function Lists.Trim(s)
+    return (s or ""):match("^%s*(.-)%s*$")
+end
+
+-- The saved lists, keyed by name.
+function Lists.All()
+    if not WayBookDB then return {} end
+    WayBookDB.lists = WayBookDB.lists or {}
+    return WayBookDB.lists
+end
+
+-- Every waypoint in the book by id, so a list's ids resolve in one pass.
+function Lists.Index()
+    local byId = {}
+    for _, group in pairs(StoreAll()) do
+        for id, wp in pairs(group) do byId[id] = wp end
+    end
+    return byId
+end
+
+-- The records a list currently resolves to, in the list's own order. Ids that
+-- no longer exist in the book are dropped here, which is the whole of how
+-- deleting a waypoint is handled. Plain tables rather than store records, so
+-- Render and Parse share one shape and need nothing from the store.
+function Lists.Records(list)
+    local byId, out = Lists.Index(), {}
+    for _, id in ipairs(list.ids or {}) do
+        local wp = byId[id]
+        if wp then
+            out[#out + 1] = {
+                map = wp[1], x = wp[2], y = wp[3],
+                title = wp.title or "Waypoint",
+                note = GetNote(wp), tags = GetTags(wp),
+            }
+        end
+    end
+    return out
+end
+
+-- records: { map, x, y (fractions 0-1), title, note, tags }. The coordinates
+-- are written as percentages to one decimal, which is also the precision the
+-- importer compares positions at.
+function Lists.Render(name, comment, records)
+    -- A field is one line, so any line break in a name or title becomes a space.
+    local function flat(s) return (tostring(s or ""):gsub("[\r\n]+", " ")) end
+
+    local out = { Lists.FORMAT, "list: " .. flat(name) }
+    if comment and comment ~= "" then out[#out + 1] = "comment: " .. flat(comment) end
+
+    for _, r in ipairs(records) do
+        out[#out + 1] = "--"
+        out[#out + 1] = ("map: %d"):format(r.map)
+        out[#out + 1] = ("pos: %.1f %.1f"):format(r.x * 100, r.y * 100)
+        out[#out + 1] = "title: " .. flat(r.title)
+        if r.tags and #r.tags > 0 then
+            -- Tags are comma separated, so a comma inside one cannot survive.
+            local names = {}
+            for i, t in ipairs(r.tags) do names[i] = (flat(t):gsub(",", " ")) end
+            out[#out + 1] = "tags: " .. table.concat(names, ", ")
+        end
+        if r.note and r.note ~= "" then
+            local note = r.note:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\n", "\\n")
+            out[#out + 1] = "note: " .. note
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+-- Returns { name, comment, records, bad } or nil plus a one-sentence reason.
+-- Forgiving where people hand-edit: blank lines anywhere, trailing spaces, no
+-- comment line, a comma between the two coordinates. A block missing map, pos
+-- or title, or with a map or position that makes no sense, is counted in bad
+-- and skipped rather than failing the whole list.
+function Lists.Parse(text)
+    local blocks, cur, seenHeader = {}, {}, false
+    for line in ((text or ""):gsub("\r", "") .. "\n"):gmatch("(.-)\n") do
+        line = Lists.Trim(line)
+        if not seenHeader then
+            if line ~= "" then
+                if line ~= Lists.FORMAT then return nil, "That text is not a WayBook list." end
+                seenHeader = true
+            end
+        elseif line == "--" then
+            blocks[#blocks + 1] = cur
+            cur = {}
+        elseif line ~= "" then
+            local k, v = line:match("^([^:]+):%s*(.*)$")
+            if k then cur[Lists.Trim(k):lower()] = v end
+        end
+    end
+    if not seenHeader then return nil, "That text is not a WayBook list." end
+    blocks[#blocks + 1] = cur
+
+    -- The first block is the header; the rest are waypoints.
+    local head = table.remove(blocks, 1)
+    local parsed = {
+        name = Lists.Trim(head.list),
+        comment = Lists.Trim(head.comment),
+        records = {}, bad = 0,
+    }
+    if parsed.name == "" then parsed.name = "Imported list" end
+
+    for _, f in ipairs(blocks) do
+        if next(f) then   -- a block with no fields at all is just stray separators
+            local map = tonumber(f.map)
+            local a, b = (f.pos or ""):match("^(-?[%d%.]+)%s*[,%s]%s*(-?[%d%.]+)$")
+            local x, y = tonumber(a), tonumber(b)
+            local title = Lists.Trim(f.title)
+            if map and map > 0 and map == math.floor(map) and title ~= ""
+                and x and y and x >= 0 and x <= 100 and y >= 0 and y <= 100 then
+                local tags = {}
+                for t in (f.tags or ""):gmatch("[^,]+") do
+                    t = Lists.Trim(t)
+                    if t ~= "" then tags[#tags + 1] = t end
+                end
+                local note = Lists.Trim((f.note or ""):gsub("\\n", "\n"))
+                parsed.records[#parsed.records + 1] = {
+                    map = map, x = x / 100, y = y / 100, title = title,
+                    tags = tags, note = note ~= "" and note or nil,
+                }
+            else
+                parsed.bad = parsed.bad + 1
+            end
+        end
+    end
+
+    if #parsed.records == 0 then
+        if parsed.bad > 0 then
+            return nil, ("No valid waypoints in that text; %d block%s could not be read.")
+                :format(parsed.bad, parsed.bad == 1 and "" or "s")
+        end
+        return nil, "That list has no waypoints in it."
+    end
+    return parsed
+end
+
+-- Brings a list in from text. A position the book already holds, at the one
+-- decimal the format carries, is skipped: the receiver already knows that
+-- spot, and overwriting a note they wrote is the outcome to avoid. Only
+-- position counts, so the same name at other coordinates is a new waypoint.
+-- The list records only the ids created here, so removing it can never take
+-- out a waypoint that was already theirs.
+function Lists.Import(text)
+    local parsed, err = Lists.Parse(text)
+    if not parsed then Print(err) return end
+
+    local function key(map, x, y) return ("%d:%.1f:%.1f"):format(map, x * 100, y * 100) end
+    local seen = {}
+    for _, group in pairs(StoreAll()) do
+        for _, wp in pairs(group) do seen[key(wp[1], wp[2], wp[3])] = true end
+    end
+
+    local ids, skipped = {}, 0
+    for _, r in ipairs(parsed.records) do
+        local k = key(r.map, r.x, r.y)
+        if seen[k] then
+            skipped = skipped + 1
+        else
+            seen[k] = true   -- two blocks at one spot in the text count once too
+            local wp = StoreAdd(r.map, r.x, r.y, r.title)
+            if r.note then SetNote(wp, r.note) end
+            local tags, have = {}, {}
+            for _, t in ipairs(r.tags) do
+                local name = DefineTag(t)
+                if name and not have[name:lower()] then
+                    have[name:lower()] = true
+                    tags[#tags + 1] = name
+                end
+            end
+            if #tags > 0 then SetTags(wp, tags) end
+            ids[#ids + 1] = wp.id
+        end
+    end
+    PruneUnusedTagDefinitions()
+
+    local all, name, n = Lists.All(), parsed.name, 1
+    while all[name] do
+        n = n + 1
+        name = ("%s %d"):format(parsed.name, n)
+    end
+    if #ids > 0 then
+        all[name] = { name = name, comment = parsed.comment, created = time(), ids = ids, imported = true }
+    end
+
+    local msg = ("Imported %d waypoint%s"):format(#ids, #ids == 1 and "" or "s")
+    if #ids > 0 then msg = msg .. (" as the list \"%s\""):format(name) end
+    if skipped > 0 then msg = msg .. (", skipped %d already in your book"):format(skipped) end
+    if parsed.bad > 0 then
+        msg = msg .. (", %d block%s could not be read"):format(parsed.bad, parsed.bad == 1 and "" or "s")
+    end
+    Print(msg .. ".")
+
+    Lists.Refresh()
+    if #ids > 0 then Lists.Select(name) end
+end
+
+-- Saves the current selection. Ids go in creation order, which for a quest
+-- chain entered as it was played is the order it was played in.
+function Lists.Save(name, comment)
+    local byId, ids = Lists.Index(), {}
+    for id in pairs(selection.ids) do
+        if byId[id] then ids[#ids + 1] = id end
+    end
+    if #ids == 0 then
+        Print("None of the selected waypoints are in the book any more.")
+        return
+    end
+    table.sort(ids, function(a, b)
+        return (tonumber(a:match("%d+")) or 0) < (tonumber(b:match("%d+")) or 0)
+    end)
+    Lists.All()[name] = { name = name, comment = comment, created = time(), ids = ids }
+    Print(("Saved %d waypoint%s as the list \"%s\"."):format(#ids, #ids == 1 and "" or "s", name))
+    Lists.Refresh()
+end
+
+function Lists.Delete(name, withWaypoints)
+    local list = Lists.All()[name]
+    if not list then return end
+    local removed = 0
+    if withWaypoints then
+        local byId = Lists.Index()
+        for _, id in ipairs(list.ids) do
+            local wp = byId[id]
+            if wp then
+                SetNote(wp, nil)
+                SetTags(wp, nil)
+                SetFaction(wp, nil)
+                ClearVisits(wp)
+                if activeArrow == wp then ClearArrow() end
+                StoreRemove(wp)
+                removed = removed + 1
+            end
+        end
+        PruneUnusedTagDefinitions()
+    end
+    Lists.All()[name] = nil
+    if Lists.selected == name then Lists.selected = nil end
+    if withWaypoints then
+        Print(("Deleted the list \"%s\" and %d waypoint%s."):format(name, removed, removed == 1 and "" or "s"))
+    else
+        Print(("Deleted the list \"%s\". Its waypoints are still in your book."):format(name))
+    end
+    Lists.Refresh()
+    if Lists.frame and not Lists.selected then Lists.frame.box:SetText("") end
+end
+
+-- The popup's edit box and first button moved around between client versions.
+function Lists.PopupEditBox(dialog)
+    if dialog.GetEditBox then return dialog:GetEditBox() end
+    return dialog.editBox or dialog.EditBox
+end
+
+function Lists.PopupButton1(dialog)
+    if dialog.GetButton1 then return dialog:GetButton1() end
+    return dialog.button1
+end
+
+-- Save List asks in three short steps, since a popup carries one edit box:
+-- the name (required), a confirmation if that name is taken, then the comment
+-- (optional). Held on the table rather than in StaticPopup's data field, which
+-- is plumbed differently across client versions.
+StaticPopupDialogs["WAYBOOK_LIST_NAME"] = {
+    text = "Name this list of %s waypoint(s).",
+    button1 = ACCEPT or "OK",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    maxLetters = 60,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+    OnShow = function(self)
+        local box = Lists.PopupEditBox(self)
+        box:SetText("")
+        box:SetFocus()
+        Lists.PopupButton1(self):Disable()
+    end,
+    OnAccept = function(self)
+        local name = Lists.Trim(Lists.PopupEditBox(self):GetText())
+        if name == "" then return end
+        Lists.pending = { name = name }
+        if Lists.All()[name] then
+            StaticPopup_Show("WAYBOOK_LIST_REPLACE", name)
+        else
+            StaticPopup_Show("WAYBOOK_LIST_COMMENT")
+        end
+    end,
+    EditBoxOnTextChanged = function(self)
+        Lists.PopupButton1(self:GetParent()):SetEnabled(Lists.Trim(self:GetText()) ~= "")
+    end,
+    EditBoxOnEnterPressed = function(self)
+        local button = Lists.PopupButton1(self:GetParent())
+        if button:IsEnabled() then button:Click() end
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    OnCancel = function() Lists.pending = nil end,
+}
+
+StaticPopupDialogs["WAYBOOK_LIST_REPLACE"] = {
+    text = "A list called |cff40ff40%s|r already exists. Replace it?",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    showAlert = true,
+    preferredIndex = 3,
+    OnAccept = function() StaticPopup_Show("WAYBOOK_LIST_COMMENT") end,
+    OnCancel = function() Lists.pending = nil end,
+}
+
+StaticPopupDialogs["WAYBOOK_LIST_COMMENT"] = {
+    text = "Add a comment to this list, or leave it empty.",
+    button1 = ACCEPT or "OK",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    maxLetters = 200,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+    OnShow = function(self)
+        local old = Lists.pending and Lists.All()[Lists.pending.name]
+        local box = Lists.PopupEditBox(self)
+        box:SetText(old and old.comment or "")
+        box:SetFocus()
+    end,
+    OnAccept = function(self)
+        local pending = Lists.pending
+        Lists.pending = nil
+        if pending then Lists.Save(pending.name, Lists.Trim(Lists.PopupEditBox(self):GetText())) end
+    end,
+    EditBoxOnEnterPressed = function(self)
+        local button = Lists.PopupButton1(self:GetParent())
+        if button:IsEnabled() then button:Click() end
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    OnCancel = function() Lists.pending = nil end,
+}
+
+StaticPopupDialogs["WAYBOOK_LIST_DELETE"] = {
+    text = "Delete the list |cff40ff40%s|r?\n\nIts waypoints stay in your book.",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    showAlert = true,
+    preferredIndex = 3,
+    OnAccept = function()
+        if Lists.target then Lists.Delete(Lists.target, false) end
+        Lists.target = nil
+    end,
+    OnCancel = function() Lists.target = nil end,
+}
+
+StaticPopupDialogs["WAYBOOK_LIST_DELETE_ALL"] = {
+    text = "Delete the list |cff40ff40%s|r and the %s waypoint(s) it brought in?\n\n" ..
+        "Their notes, tags and visit history go with them.",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    showAlert = true,
+    preferredIndex = 3,
+    OnAccept = function()
+        if Lists.target then Lists.Delete(Lists.target, true) end
+        Lists.target = nil
+    end,
+    OnCancel = function() Lists.target = nil end,
+}
+
+-- Called from the Save List button, which is only enabled with a selection.
+function Lists.PromptSave()
+    local byId, n = Lists.Index(), 0
+    for id in pairs(selection.ids) do
+        if byId[id] then n = n + 1 end
+    end
+    if n == 0 then
+        Print("None of the selected waypoints are in the book any more.")
+        return
+    end
+    Lists.pending = nil
+    StaticPopup_Show("WAYBOOK_LIST_NAME", n)
+end
+
+-- How many of a list's waypoints are still in the book.
+function Lists.LiveCount(list)
+    local byId, n = Lists.Index(), 0
+    for _, id in ipairs(list.ids or {}) do
+        if byId[id] then n = n + 1 end
+    end
+    return n
+end
+
+-- Fills the text box with the chosen list and hands over focus, the way the
+-- Export window does.
+function Lists.Select(name)
+    local f = Lists.frame
+    local list = Lists.All()[name]
+    Lists.selected = list and name or nil
+    if not f then return end
+    Lists.Refresh()
+    if list then
+        f.box:SetText(Lists.Render(list.name or name, list.comment, Lists.Records(list)))
+        f.box:SetCursorPosition(0)
+        f.box:HighlightText()
+        f.box:SetFocus()
+    else
+        f.box:SetText("")
+    end
+end
+
+-- Rebuilds the rows and the button states from the saved lists.
+function Lists.Refresh()
+    local f = Lists.frame
+    if not f then return end
+
+    local names = {}
+    for name in pairs(Lists.All()) do names[#names + 1] = name end
+    table.sort(names, TagSortLess)
+
+    for i, name in ipairs(names) do
+        local list = Lists.All()[name]
+        local row = f.rows[i]
+        if not row then
+            row = CreateFrame("Button", nil, f.content)
+            row:SetHeight(34)
+            row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -(i - 1) * 34)
+            row:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", 0, -(i - 1) * 34)
+            row.selected = row:CreateTexture(nil, "BACKGROUND")
+            row.selected:SetAllPoints()
+            Tint(row.selected, 0.6, 0.4, 1, 0.3)
+            row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+            row.count = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+            GrowOnce(row.count)
+            row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -4)
+            row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            GrowOnce(row.name)
+            row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
+            row.name:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
+            row.name:SetJustifyH("LEFT")
+            row.name:SetWordWrap(false)
+            row.comment = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+            GrowOnce(row.comment)
+            -- Indented past the bullet, so the comment lines up with the list
+            -- name above it rather than with the marker.
+            row.comment:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 14, -2)
+            row.comment:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            row.comment:SetJustifyH("LEFT")
+            row.comment:SetWordWrap(false)
+            row:SetScript("OnClick", function(self) Lists.Select(self.listName) end)
+            f.rows[i] = row
+        end
+        local live = Lists.LiveCount(list)
+        row.listName = name
+        row.name:SetText(K.LIST_BULLET .. name)
+        row.count:SetText(("%d waypoint%s"):format(live, live == 1 and "" or "s"))
+        row.comment:SetText(list.comment or "")
+        if name == Lists.selected then row.selected:Show() else row.selected:Hide() end
+        row:Show()
+    end
+    for i = #names + 1, #f.rows do f.rows[i]:Hide() end
+
+    f.content:SetHeight(math.max(#names * 34, 1))
+    if #names == 0 then f.empty:Show() else f.empty:Hide() end
+
+    local picked = Lists.selected and Lists.All()[Lists.selected]
+    f.deleteBtn:SetEnabled(picked and true or false)
+    f.deleteAllBtn:SetEnabled(picked and picked.imported and true or false)
+end
+
+-- The window: a scrolling list of rows on top, a copyable text box for the
+-- chosen list under it, and a paste box with an Import button at the bottom.
+-- Built the same way as the Export window.
+function Lists.Build()
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+
+    local f = CreateFrame("Frame", "WayBookListsFrame", UIParent, template)
+    Lists.frame = f
+    f:SetSize(580, 580)
+    f:SetBackdrop({
+        bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 11, right = 12, top = 12, bottom = 11 },
+    })
+    AddOpaqueBackground(f)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    -- Above the main window and the Options window, same as the Export window.
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetToplevel(true)
+    f:Hide()
+    tinsert(UISpecialFrames, "WayBookListsFrame")
+
+    local title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    title:SetPoint("TOP", f, "TOP", 0, -16)
+    title:SetText("Waypoint Lists")
+    GrowOnce(title)
+
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+
+    -- The saved lists, scrolled like the main list: one clickable row each.
+    local listScroll = CreateFrame("ScrollFrame", "WayBookListsScroll", f, "UIPanelScrollFrameTemplate")
+    listScroll:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -40)
+    listScroll:SetPoint("TOPRIGHT", f, "TOPRIGHT", -36, -40)
+    listScroll:SetHeight(130)
+    f.content = CreateFrame("Frame", nil, listScroll)
+    f.content:SetSize(524, 1)
+    listScroll:SetScrollChild(f.content)
+    f.rows = {}
+
+    f.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    GrowOnce(f.empty)
+    f.empty:SetPoint("CENTER", listScroll, "CENTER", 0, 0)
+    f.empty:SetText("No saved lists. Select waypoints and use Save List.")
+
+    local function Button(label, w, point, x, y)
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(math.floor(w * 1.2 + 0.5), 26)
+        b:SetPoint(point, f, point, x, y)
+        b:SetText(label)
+        ShrinkOnce(b:GetFontString(), K.BUTTON_FONT_DELTA + K.UI_FONT_DELTA)
+        return b
+    end
+
+    f.deleteBtn = Button("Delete", 90, "TOPLEFT", 20, -176)
+    f.deleteBtn:SetScript("OnClick", function()
+        if not Lists.selected then return end
+        Lists.target = Lists.selected
+        StaticPopup_Show("WAYBOOK_LIST_DELETE", Lists.selected)
+    end)
+
+    f.deleteAllBtn = Button("Delete list and its waypoints", 200, "TOPLEFT", 134, -176)
+    f.deleteAllBtn:SetScript("OnClick", function()
+        local list = Lists.selected and Lists.All()[Lists.selected]
+        if not (list and list.imported) then return end
+        Lists.target = Lists.selected
+        StaticPopup_Show("WAYBOOK_LIST_DELETE_ALL", Lists.selected, tostring(Lists.LiveCount(list)))
+    end)
+    f.deleteAllBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Delete list and its waypoints")
+        GameTooltip:AddLine(
+            "Only for a list that came in through an import. Removes the list " ..
+            "and the waypoints the import created. Waypoints you already had " ..
+            "are never part of it.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.deleteAllBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Makes one of the stock scrolling text boxes, as the Export window does.
+    local function TextBox(name, top, height)
+        local scroll = CreateFrame("ScrollFrame", name, f, "InputScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 20, top)
+        scroll:SetPoint("TOPRIGHT", f, "TOPRIGHT", -32, top)
+        scroll:SetHeight(height)
+        scroll.hideCharCount = true
+        InputScrollFrame_OnLoad(scroll)
+        local box = scroll.EditBox
+        box:SetFontObject(ChatFontNormal)
+        GrowOnce(box)
+        box:SetScript("OnEscapePressed", function() f:Hide() end)
+        return scroll, box
+    end
+
+    local textLabel = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    GrowOnce(textLabel)
+    textLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -206)
+    textLabel:SetText("Selected list, ready to copy")
+
+    local textScroll, box = TextBox("WayBookListsTextScroll", -222, 120)
+    -- Editable for the same reason as the Export box: a read-only box refuses
+    -- Ctrl+A and Ctrl+C on this client.
+    box:SetScript("OnEditFocusLost", function(self) self:HighlightText() end)
+    f.box = box
+
+    local pasteLabel = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    GrowOnce(pasteLabel)
+    pasteLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -352)
+    pasteLabel:SetText("Paste a list to import")
+
+    local pasteScroll, pasteBox = TextBox("WayBookListsPasteScroll", -368, 110)
+    f.pasteBox = pasteBox
+
+    local importBtn = Button("Import", 100, "TOPRIGHT", -32, -486)
+    importBtn:SetScript("OnClick", function()
+        Lists.Import(pasteBox:GetText())
+        pasteBox:SetText("")
+    end)
+
+    f:SetScript("OnShow", function(self)
+        self:Raise()
+        -- The text boxes size themselves from the frame's width when they are
+        -- laid out, which is not settled until the first show.
+        box:SetWidth(textScroll:GetWidth() - 18)
+        pasteBox:SetWidth(pasteScroll:GetWidth() - 18)
+        if not (Lists.selected and Lists.All()[Lists.selected]) then
+            Lists.selected = nil
+            box:SetText("")
+        end
+        Lists.Refresh()
+    end)
+end
+
+function Lists.Toggle()
+    local f = Lists.frame
+    if not f then return end
+    if f:IsShown() then f:Hide() else f:Show() end
+end
+
+--------------------------------------------------------------------------
 -- Share window
 --
--- Shift-click a row for this. Two boxes because WoW has no single action
+-- Reached from the Edit window's Share button, so right-click a row and then
+-- Share. Two boxes because WoW has no single action
 -- that covers both purposes: the chat edit box treats a leading "/" as a
 -- command, never as text to send, so the working /way line can only ever be
 -- copied out, not transmitted as chat. Sending something over chat instead
@@ -2474,7 +3567,7 @@ local function BuildShareUI()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
 
     shareFrame = CreateFrame("Frame", "WayBookShareFrame", UIParent, template)
-    shareFrame:SetSize(420, 172)
+    shareFrame:SetSize(500, 196)
     shareFrame:SetBackdrop({
         bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -2498,6 +3591,7 @@ local function BuildShareUI()
     tinsert(UISpecialFrames, "WayBookShareFrame")
 
     local title = shareFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    GrowOnce(title)
     title:SetPoint("TOP", shareFrame, "TOP", 0, -16)
     shareFrame.title = title
 
@@ -2505,9 +3599,9 @@ local function BuildShareUI()
     close:SetPoint("TOPRIGHT", shareFrame, "TOPRIGHT", -6, -6)
 
     local copyLabel = shareFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(copyLabel)
     copyLabel:SetPoint("TOPLEFT", shareFrame, "TOPLEFT", 20, -42)
-    copyLabel:SetText("Copy this to keep it, paste it elsewhere, or share it with someone "
-        .. "who also has TomTom:")
+    copyLabel:SetText("Copy this to keep it, paste it elsewhere, or share it with someone:")
     copyLabel:SetPoint("TOPRIGHT", shareFrame, "TOPRIGHT", -20, -42)
     copyLabel:SetJustifyH("LEFT")
 
@@ -2516,7 +3610,7 @@ local function BuildShareUI()
     -- for that. Highlighted on every show so Ctrl+C works immediately.
     local copyBox = CreateFrame("EditBox", "WayBookShareCopyBox", shareFrame, "InputBoxTemplate")
     copyBox:SetAutoFocus(false)
-    copyBox:SetSize(370, 20)
+    copyBox:SetSize(450, 24)
     copyBox:SetPoint("TOP", shareFrame, "TOP", 2, -76)
     copyBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     copyBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -2524,9 +3618,10 @@ local function BuildShareUI()
     shareFrame.copyBox = copyBox
 
     local chatBtn = CreateFrame("Button", nil, shareFrame, "UIPanelButtonTemplate")
-    chatBtn:SetSize(170, 22)
+    chatBtn:SetSize(204, 26)
     chatBtn:SetPoint("BOTTOM", shareFrame, "BOTTOM", 0, 20)
     chatBtn:SetText("Send to Chat")
+    GrowOnce(chatBtn:GetFontString())
     chatBtn:SetScript("OnClick", function()
         -- ChatFrameUtil is where these two live on a modern client. The
         -- ChatEdit_ names still answer, but on Forever they are only present
@@ -2574,13 +3669,14 @@ end
 -- Right-click a row for this - label, note and tags together, replacing
 -- what used to be three separate mechanisms (alt-click rename, plain
 -- right-click note, ctrl-click tags). Consolidated down to just
--- left-click (activate) and right-click (edit); shift-click share stays.
+-- double-click (activate) and right-click (edit); Share is a button here.
 --
--- Label and note commit on Enter or on losing focus, the same "apply as you
--- go" feel the tags list already had. Tags get two ways in: a dropdown of
--- everything already defined (add existing) and a text box (define new),
--- with the waypoint's current tags listed below as removable chips,
--- replacing the former standalone Tags window's full
+-- Nothing is written until Save is clicked; the window edits a working copy
+-- (see BuildEditUI). A continent picker and a zone picker set the waypoint's
+-- map, so it can be moved into a zone the player has never visited. Tags get
+-- two ways in: a dropdown of everything already defined (add existing) and a
+-- text box (define new), with the working copy's tags listed below as
+-- removable chips, replacing the former standalone Tags window's full
 -- checkbox-per-tag list, which does not scale as the master list grows.
 --------------------------------------------------------------------------
 
@@ -2634,11 +3730,35 @@ local function AcquireEditTagChip(pool, parent, index)
     return chip
 end
 
+-- Everything the window shows is a copy. SetEntry fills editFrame.work from
+-- the waypoint (or from a draft that has no waypoint yet) and every control
+-- edits that table; the store, the notes, the tags and the arrow are not
+-- touched until Save, which applies the whole copy in one pass. Cancel, the X
+-- and Escape all just hide the frame, so abandoning the window leaves nothing
+-- behind. That is what lets Add open on a draft: the waypoint does not exist
+-- until Save creates it, so backing out no longer leaves a stray one in the
+-- list.
+--
+-- The work table:
+--   title   the label box's text
+--   note    the note box's text
+--   coords  the coordinates box's text, parsed only when Save runs
+--   x, y    the 0-100 numbers the window opened with or the position button
+--           stamped. Save uses them in place of the parsed text while the text
+--           still reads the same, so a draft keeps the full precision of the
+--           player's position instead of the one decimal the box shows.
+--   mapID   the zone, set by the zone picker or the position button
+--   tags    tag names, sorted. A name typed into "Define a new tag" lives only
+--           here until Save, which is also when it joins the master list.
+--   continent  the continent picker's choice, nil for "All zones". It only
+--           filters the zone list and is never saved.
+--   faction the faction picker's choice, nil for "None". Saved on its own,
+--           apart from the tags.
 local function BuildEditUI()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
 
     editFrame = CreateFrame("Frame", "WayBookEditFrame", UIParent, template)
-    editFrame:SetSize(380, 260)
+    editFrame:SetSize(450, 450)
     editFrame:SetBackdrop({
         bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -2660,6 +3780,7 @@ local function BuildEditUI()
     tinsert(UISpecialFrames, "WayBookEditFrame")
 
     local title = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    GrowOnce(title)
     title:SetPoint("TOP", editFrame, "TOP", 0, -16)
     editFrame.title = title
 
@@ -2667,27 +3788,53 @@ local function BuildEditUI()
     close:SetPoint("TOPRIGHT", editFrame, "TOPRIGHT", -6, -6)
 
     local labelHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(labelHeading)
     labelHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -42)
     labelHeading:SetText("Label:")
 
     local labelBox = CreateFrame("EditBox", "WayBookEditLabelBox", editFrame, "InputBoxTemplate")
     labelBox:SetAutoFocus(false)
-    labelBox:SetSize(330, 20)
+    labelBox:SetSize(400, 24)
     labelBox:SetMaxLetters(60)
     labelBox:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 26, -58)
 
     local noteHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(noteHeading)
     noteHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -86)
     noteHeading:SetText("Note:")
 
     local noteBox = CreateFrame("EditBox", "WayBookEditNoteBox", editFrame, "InputBoxTemplate")
     noteBox:SetAutoFocus(false)
-    noteBox:SetSize(330, 20)
+    noteBox:SetSize(400, 24)
     noteBox:SetMaxLetters(200)
     noteBox:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 26, -102)
 
+    -- Continent and zone pickers, side by side to spare the window a row.
+    -- Same native dropdown the tag picker uses. 130 wide each, which with the
+    -- template's own chrome fills the window without touching the border.
+    local continentHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(continentHeading)
+    continentHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -130)
+    continentHeading:SetText("Continent:")
+
+    local zoneHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(zoneHeading)
+    zoneHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 206, -130)
+    zoneHeading:SetText("Zone:")
+
+    local continentDropdown = CreateFrame("Frame", "WayBookEditContinentDropdown", editFrame,
+        "UIDropDownMenuTemplate")
+    continentDropdown:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 4, -148)
+    UIDropDownMenu_SetWidth(continentDropdown, 130)
+
+    local zoneDropdown = CreateFrame("Frame", "WayBookEditZoneDropdown", editFrame,
+        "UIDropDownMenuTemplate")
+    zoneDropdown:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 190, -148)
+    UIDropDownMenu_SetWidth(zoneDropdown, 130)
+
     local coordHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    coordHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -130)
+    GrowOnce(coordHeading)
+    coordHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -186)
     coordHeading:SetText("Coordinates:")
 
     -- 28 narrower than the label and note boxes above it, to leave room for
@@ -2695,13 +3842,13 @@ local function BuildEditUI()
     -- came close to filling the old width anyway.
     local coordBox = CreateFrame("EditBox", "WayBookEditCoordBox", editFrame, "InputBoxTemplate")
     coordBox:SetAutoFocus(false)
-    coordBox:SetSize(302, 20)
+    coordBox:SetSize(372, 24)
     coordBox:SetMaxLetters(20)
-    coordBox:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 26, -146)
+    coordBox:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 26, -202)
 
-    -- Stamps your current position into the box. Same 22x22 as the main
-    -- window's sort-direction button. Its OnClick is wired further down, once
-    -- CommitCoords exists to do the actual move.
+    -- Stamps your current position into the working copy, zone included. Same
+    -- 22x22 as the main window's sort-direction button. Its OnClick is wired
+    -- further down, once the pickers it has to refresh exist.
     local setPosBtn = CreateFrame("Button", "WayBookEditSetPos", editFrame)
     setPosBtn:SetSize(22, 22)
     setPosBtn:SetPoint("LEFT", coordBox, "RIGHT", 6, 0)
@@ -2717,25 +3864,35 @@ local function BuildEditUI()
 
     setPosBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Set coordinates to your current position")
+        GameTooltip:AddLine("Set zone and coordinates to your current position")
         GameTooltip:Show()
     end)
     setPosBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local tagsHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    tagsHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -174)
+    GrowOnce(tagsHeading)
+    tagsHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 20, -230)
     tagsHeading:SetText("Tags:")
 
     -- Native Blizzard dropdown, no library - confirmed present and used this
     -- way (CreateFrame + UIDropDownMenu_Initialize/_AddButton) by Titan and
-    -- others on this client. Lists whatever the waypoint does not already
-    -- carry; picking one adds it immediately and closes the menu, the same
-    -- "click it, done" feel as everything else in this window.
+    -- others on this client. Lists whatever the working copy does not already
+    -- carry; picking one adds it to the copy and closes the menu.
     local addTagDropdown = CreateFrame("Frame", "WayBookEditTagDropdown", editFrame,
         "UIDropDownMenuTemplate")
-    addTagDropdown:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 4, -192)
+    addTagDropdown:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 4, -248)
     UIDropDownMenu_SetWidth(addTagDropdown, 150)
     UIDropDownMenu_SetText(addTagDropdown, "Add existing tag")
+
+    local factionHeading = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(factionHeading)
+    factionHeading:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 240, -230)
+    factionHeading:SetText("Faction:")
+
+    local factionDropdown = CreateFrame("Frame", "WayBookEditFactionDropdown", editFrame,
+        "UIDropDownMenuTemplate")
+    factionDropdown:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 224, -248)
+    UIDropDownMenu_SetWidth(factionDropdown, 150)
 
     -- Fixed-width, but never fixed-height: chips wrap within CHIP_AREA_WIDTH
     -- and RefreshChips grows the frame to fit however many rows that takes,
@@ -2747,19 +3904,19 @@ local function BuildEditUI()
     -- 1.26.8 - the chips ended up below "Define a new tag:" instead of above
     -- it, and the frame fell back to its minimum height with dead space at
     -- the bottom. Anything that needs the chip area's y reads this.
-    local CHIP_AREA_Y = -230
+    local CHIP_AREA_Y = -286
     local CHIP_AREA_WIDTH = 330
     local GAP_AFTER_CHIPS = 20
     local GAP_HEADING_TO_BOX = 16
-    local GAP_BEFORE_CLOSE = 16
-    local CLOSE_BUTTON_HEIGHT = 22
+    local GAP_BEFORE_BUTTONS = 16
+    local BUTTON_HEIGHT = 26
     local BOTTOM_MARGIN = 20
-    local MIN_FRAME_HEIGHT = 342   -- a floor only, not a target - the common
+    local MIN_FRAME_HEIGHT = 450   -- a floor only, not a target - the common
                                    -- zero/one-tag case should compute close to
                                    -- this on its own, not get padded up to it.
-                                   -- 260 before 1.26.8; grew by the same 44
-                                   -- the Coordinates field pushed everything
-                                   -- below it down by.
+                                   -- 260 before 1.26.8, 342 before the pickers;
+                                   -- each grew by the height of the row that
+                                   -- pushed everything below it down.
 
     local chipContent = CreateFrame("Frame", nil, editFrame)
     chipContent:SetPoint("TOPLEFT", editFrame, "TOPLEFT", 26, CHIP_AREA_Y)
@@ -2769,36 +3926,57 @@ local function BuildEditUI()
 
     local newLabel = editFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     newLabel:SetText("Define a new tag:")
+    GrowOnce(newLabel)
 
     local newBox = CreateFrame("EditBox", "WayBookEditNewTagBox", editFrame, "InputBoxTemplate")
     newBox:SetAutoFocus(false)
-    newBox:SetSize(240, 20)
+    newBox:SetSize(240, 24)
     newBox:SetMaxLetters(40)
 
     local addBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
-    addBtn:SetSize(70, 22)
+    addBtn:SetSize(84, 26)
     addBtn:SetText("Add")
+    GrowOnce(addBtn:GetFontString())
 
     -- Positioned by RefreshChips rather than here, since everything below the
-    -- chip area moves with however many rows the chips wrapped onto. Hiding
-    -- the frame runs the same OnHide the X does, so the label, note and
-    -- coordinates all commit on the way out.
-    local closeBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
-    closeBtn:SetSize(100, 22)
-    closeBtn:SetText("Close")
-    closeBtn:SetScript("OnClick", function() editFrame:Hide() end)
+    -- chip area moves with however many rows the chips wrapped onto. Save is
+    -- the one that writes; Cancel only hides, which is also what Escape and
+    -- the X do, so the three ways out are the same path.
+    local saveBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
+    saveBtn:SetSize(120, 26)
+    saveBtn:SetText("Save")
+    GrowOnce(saveBtn:GetFontString())
 
-    -- Rebuilds the chip list against the waypoint's current tags, wrapping
-    -- left to right, then repositions everything below the chip area (and
-    -- the frame's own height) to match however tall that turned out to be.
+    local cancelBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
+    cancelBtn:SetSize(120, 26)
+    cancelBtn:SetText("Cancel")
+    GrowOnce(cancelBtn:GetFontString())
+    cancelBtn:SetScript("OnClick", function() editFrame:Hide() end)
+
+    -- The only way into the Share window now that Shift-click extends a
+    -- selection. Opens it for the saved waypoint, so it is off for a draft
+    -- (no uid yet) and shares what is stored rather than unsaved edits.
+    local shareBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
+    shareBtn:SetSize(120, 26)
+    shareBtn:SetText("Share")
+    GrowOnce(shareBtn:GetFontString())
+    shareBtn:SetScript("OnClick", function()
+        local entry = editFrame.entry
+        if not (entry and entry.uid and StoreIsValid(entry.uid)) then return end
+        PromptShare(entry)
+    end)
+
+    -- Rebuilds the chip list against the working copy's tags, wrapping left
+    -- to right, then repositions everything below the chip area (and the
+    -- frame's own height) to match however tall that turned out to be.
     -- Called on every show and every add/remove, rather than patching chips
     -- in place - Refresh() on the main list works the same way for the same
     -- reason: recomputing from scratch can't drift out of sync the way
     -- incremental patches can.
     local function RefreshChips()
-        local entry = editFrame.entry
-        if not entry then return end
-        local tags = GetTags(entry.uid)
+        local work = editFrame.work
+        if not work then return end
+        local tags = work.tags
 
         local CHIP_ROW_STEP = BadgeHeight() + 6
         local x, y = 0, 0
@@ -2816,8 +3994,12 @@ local function BuildEditUI()
             chip:SetPoint("TOPLEFT", chipContent, "TOPLEFT", x, -y)
             chip:Show()
             chip:SetScript("OnClick", function()
-                ToggleTag(entry.uid, tagName, false)
-                WayBook:Refresh()
+                for j, t in ipairs(work.tags) do
+                    if t == tagName then
+                        table.remove(work.tags, j)
+                        break
+                    end
+                end
                 RefreshChips()
             end)
             x = x + w + K.BADGE_GAP
@@ -2838,30 +4020,242 @@ local function BuildEditUI()
         addBtn:SetPoint("TOPRIGHT", editFrame, "TOPRIGHT", -20, newBoxY + 2)
 
         -- newBox and addBtn share the same bottom edge by construction
-        -- (addBtn sits 2px higher but is 2px taller) - newBoxY - 20 is that
-        -- edge. Close sits centred below it, and the frame ends below Close.
-        local closeBtnY = newBoxY - 20 - GAP_BEFORE_CLOSE
-        closeBtn:ClearAllPoints()
-        closeBtn:SetPoint("TOP", editFrame, "TOP", 0, closeBtnY)
+        -- (addBtn sits 2px higher but is 2px taller) - newBoxY - 24 is that
+        -- edge. Save, Share and Cancel sit in a row centred
+        -- on the line below it, and the frame ends below them.
+        local buttonsY = newBoxY - 24 - GAP_BEFORE_BUTTONS
+        shareBtn:ClearAllPoints()
+        shareBtn:SetPoint("TOP", editFrame, "TOP", 0, buttonsY)
+        saveBtn:ClearAllPoints()
+        saveBtn:SetPoint("TOPRIGHT", editFrame, "TOP", -64, buttonsY)
+        cancelBtn:ClearAllPoints()
+        cancelBtn:SetPoint("TOPLEFT", editFrame, "TOP", 64, buttonsY)
 
-        local contentBottomY = closeBtnY - CLOSE_BUTTON_HEIGHT
+        local contentBottomY = buttonsY - BUTTON_HEIGHT
         editFrame:SetHeight(math.max(-contentBottomY + BOTTOM_MARGIN, MIN_FRAME_HEIGHT))
     end
     editFrame.RefreshChips = RefreshChips
 
+    -- Zone and continent lists, built from the map table the zone-name lookup
+    -- reads (hbd.mapData) on first use and kept for the session. ResolveZoneName's
+    -- own lookup is not reused: it sits in a block further down the file, out of
+    -- reach of this function, and its shape is a name index over Zone, Continent
+    -- and Micro maps with no notion of parent, where these lists need Zone maps
+    -- grouped by continent. Both are lazy and cost one pass over the table.
+    --
+    --   continents  { id, name } for every Continent-typed map that has at least
+    --               one Zone under it. The table also holds continent-typed maps
+    --               with nothing beneath them, which would open an empty list.
+    --   zonesOf     continent id -> its Zone maps
+    --   continentOf zone id -> the continent it sits on
+    --   zones       every Zone map that reached a continent, for labelling.
+    --
+    -- A zone reaches its continent by walking up the parent chain, not by one
+    -- parent check. Several zones parent to another zone, and those used to be
+    -- offered only under an "All zones" entry that also carried every instance
+    -- and orphan map in the game. That entry is gone. A zone the walk cannot
+    -- place is left out: nothing can display it sensibly, and in practice it
+    -- duplicates a map that did place, which is where the picker's second
+    -- "Zephras Isle" came from.
+    --
+    -- Sorted by localized name, ties by id. mapData is a hash and iterates in
+    -- whatever order it likes, which would differ between sessions. Zone names
+    -- repeat across expansions, so a repeated name gets its parent's name
+    -- added to the label, and its map id when even that collides.
+    local mapLists
+    local function MapLists()
+        if mapLists then return mapLists end
+        local lists = { continents = {}, zonesOf = {}, zones = {}, continentOf = {} }
+        if not (hbd and hbd.mapData) then return lists end
+
+        local function NameOf(id, data)
+            return (hbd.GetLocalizedMap and hbd:GetLocalizedMap(id)) or data.name
+        end
+
+        -- Memoized, and depth-capped so a parent loop in the map table cannot
+        -- hang the walk.
+        local resolved = {}
+        local function ContinentFor(id, depth)
+            if resolved[id] ~= nil then return resolved[id] or nil end
+            local found
+            local data = hbd.mapData[id]
+            if data and data.parent and (depth or 0) < 10 then
+                local parent = hbd.mapData[data.parent]
+                if parent and parent.mapType == Enum.UIMapType.Continent then
+                    found = data.parent
+                elseif parent then
+                    found = ContinentFor(data.parent, (depth or 0) + 1)
+                end
+            end
+            resolved[id] = found or false
+            return found
+        end
+
+        local byName, byLabel = {}, {}
+        for id, data in pairs(hbd.mapData) do
+            if type(data) == "table" and data.name and data.name ~= ""
+                and data.mapType == Enum.UIMapType.Zone then
+                local cid = ContinentFor(id)
+                if cid then
+                    local e = { id = id, name = NameOf(id, data) }
+                    lists.zones[#lists.zones + 1] = e
+                    byName[e.name] = (byName[e.name] or 0) + 1
+                    lists.continentOf[id] = cid
+                    local group = lists.zonesOf[cid]
+                    if not group then
+                        group = {}
+                        lists.zonesOf[cid] = group
+                        local cname = NameOf(cid, hbd.mapData[cid])
+                        lists.continents[#lists.continents + 1] = {
+                            id = cid, name = cname, label = cname,
+                        }
+                    end
+                    group[#group + 1] = e
+                end
+            end
+        end
+
+        for _, e in ipairs(lists.zones) do
+            e.label = e.name
+            if byName[e.name] > 1 then
+                local data = hbd.mapData[e.id]
+                local parent = data.parent and hbd.mapData[data.parent]
+                e.label = ("%s (%s)"):format(e.name,
+                    parent and NameOf(data.parent, parent) or tostring(e.id))
+            end
+            byLabel[e.label] = (byLabel[e.label] or 0) + 1
+        end
+        for _, e in ipairs(lists.zones) do
+            if byLabel[e.label] > 1 then
+                e.label = ("%s (%d)"):format(e.name, e.id)
+            end
+        end
+
+        local function Less(a, b)
+            local an, bn = a.label:lower(), b.label:lower()
+            if an ~= bn then return an < bn end
+            return a.id < b.id
+        end
+        table.sort(lists.continents, Less)
+        table.sort(lists.zones, Less)
+        for _, group in pairs(lists.zonesOf) do table.sort(group, Less) end
+
+        mapLists = lists
+        return lists
+    end
+
+    -- Where the waypoint is, for the pickers to open on. A zone the map table
+    -- never placed falls back to the first continent, so the zone menu always
+    -- has something to open. The zone picker's own text names the waypoint's
+    -- real zone either way.
+    local function ContinentOf(mapID)
+        local lists = MapLists()
+        return lists.continentOf[mapID]
+            or (lists.continents[1] and lists.continents[1].id)
+    end
+
+    local function ContinentText(id)
+        if not id then return "" end
+        for _, c in ipairs(MapLists().continents) do
+            if c.id == id then return c.label end
+        end
+        return ""
+    end
+
+    -- Both pickers show the working copy's current state. The zone shows the
+    -- waypoint's own zone whether or not the continent filter would list it.
+    local function SyncPickers()
+        local work = editFrame.work
+        if not work then return end
+        UIDropDownMenu_SetText(continentDropdown, ContinentText(work.continent))
+        UIDropDownMenu_SetText(zoneDropdown, work.mapID and ZoneName(work.mapID) or "")
+        UIDropDownMenu_SetText(factionDropdown, work.faction or "None")
+    end
+
+    UIDropDownMenu_Initialize(continentDropdown, function(self, level)
+        local work = editFrame.work
+        if not work then return end
+        for _, c in ipairs(MapLists().continents) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = c.label
+            info.checked = (work.continent == c.id)
+            info.func = function()
+                work.continent = c.id
+                -- The zone the window opened on belongs to the continent it
+                -- opened on, so leaving it put after a switch names a zone
+                -- the list below no longer offers.
+                local group = MapLists().zonesOf[c.id]
+                if group and group[1] then work.mapID = group[1].id end
+                SyncPickers()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    -- One flat menu. The list is a single continent's zones now that the
+    -- "All zones" entry is gone, which is thirty-odd at the most, and the
+    -- dropdown scrolls on its own past the height of the screen. This used to
+    -- split itself into lettered submenus for the hundreds of maps "All zones"
+    -- carried, and those range labels read as broken zone names.
+    UIDropDownMenu_Initialize(zoneDropdown, function(self, level)
+        local work = editFrame.work
+        if not work then return end
+        local list = work.continent and MapLists().zonesOf[work.continent] or {}
+
+        for i = 1, #list do
+            local e = list[i]
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = e.label
+            info.checked = (work.mapID == e.id)
+            info.func = function()
+                work.mapID = e.id
+                SyncPickers()
+                CloseDropDownMenus()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    UIDropDownMenu_Initialize(factionDropdown, function(self, level)
+        local work = editFrame.work
+        if not work then return end
+
+        local none = UIDropDownMenu_CreateInfo()
+        none.text = "None"
+        none.checked = (work.faction == nil)
+        none.func = function()
+            work.faction = nil
+            SyncPickers()
+            CloseDropDownMenus()
+        end
+        UIDropDownMenu_AddButton(none, level)
+
+        for _, name in ipairs(FactionChoices()) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = name
+            info.checked = (work.faction == name)
+            info.func = function()
+                work.faction = name
+                SyncPickers()
+                CloseDropDownMenus()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
     UIDropDownMenu_Initialize(addTagDropdown, function(self, level)
-        local entry = editFrame.entry
-        if not entry then return end
+        local work = editFrame.work
+        if not work then return end
         local assigned = {}
-        for _, t in ipairs(GetTags(entry.uid)) do assigned[t] = true end
+        for _, t in ipairs(work.tags) do assigned[t] = true end
         for _, tagName in ipairs(TagDefinitions()) do
             if not assigned[tagName] then
                 local info = UIDropDownMenu_CreateInfo()
                 info.text = tagName
                 info.notCheckable = true
                 info.func = function()
-                    ToggleTag(entry.uid, tagName, true)
-                    WayBook:Refresh()
+                    work.tags[#work.tags + 1] = tagName
+                    table.sort(work.tags, TagSortLess)
                     RefreshChips()
                     UIDropDownMenu_SetText(addTagDropdown, "Add existing tag")
                 end
@@ -2870,13 +4264,32 @@ local function BuildEditUI()
         end
     end)
 
+    -- Adds to the working copy only. DefineTag is what puts a name on the
+    -- master list, so it waits for Save along with everything else; the
+    -- existing list is read here only to reuse its spelling of a name that is
+    -- already defined, the same case-insensitive match DefineTag makes.
     local function AddNewTag()
-        local entry = editFrame.entry
-        if not entry then return end
-        local canonical = DefineTag(newBox:GetText())
-        if canonical then
-            ToggleTag(entry.uid, canonical, true)
-            WayBook:Refresh()
+        local work = editFrame.work
+        if not work then return end
+        local name = (newBox:GetText() or ""):match("^%s*(.-)%s*$")
+        if name ~= "" then
+            for _, existing in ipairs(TagDefinitions()) do
+                if existing:lower() == name:lower() then
+                    name = existing
+                    break
+                end
+            end
+            local have = false
+            for _, t in ipairs(work.tags) do
+                if t:lower() == name:lower() then
+                    have = true
+                    break
+                end
+            end
+            if not have then
+                work.tags[#work.tags + 1] = name
+                table.sort(work.tags, TagSortLess)
+            end
         end
         newBox:SetText("")
         RefreshChips()
@@ -2886,113 +4299,59 @@ local function BuildEditUI()
     newBox:SetScript("OnEnterPressed", AddNewTag)
     newBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-    -- Renaming always changes the underlying uid (TomTom keys by title), so
-    -- the entry this window holds has to be repointed at whatever
-    -- RenameWaypoint returns - every edit made afterward, in the same
-    -- session, needs to land on the still-alive waypoint, not the one that
-    -- was just removed out from under it.
-    local function CommitLabel()
-        local entry = editFrame.entry
-        if not entry then return end
-        local newUid = RenameWaypoint(entry, labelBox:GetText())
-        if newUid and TomTom:IsValidWaypoint(newUid) then
-            entry.uid = newUid
-            entry.title = newUid.title or entry.title
-            editFrame.title:SetText(entry.title)
-            labelBox:SetText(entry.title)
-        end
-    end
-
-    local function CommitNote()
-        local entry = editFrame.entry
-        if not entry then return end
-        SetNote(entry.uid, noteBox:GetText())
-        WayBook:Refresh()
-    end
-
     -- Shows the coordinates the way every other part of the addon does, so
     -- what you read in the row, the tooltip and the Share line is what you
-    -- get back in this box.
-    local function CoordText(uid)
-        if not uid then return "" end
-        return ("%.1f, %.1f"):format((uid[2] or 0) * 100, (uid[3] or 0) * 100)
+    -- get back in this box. Takes the 0-100 numbers the box deals in.
+    local function CoordText(x, y)
+        return ("%.1f, %.1f"):format(x or 0, y or 0)
     end
 
-    -- Accepts "45.2, 67.8", "45.2 67.8" and "45,2" style separators equally,
-    -- since the display format uses a comma and typing one back in is the
-    -- obvious thing to do. Anything that is not two numbers inside the map's
-    -- own 0-100 range is refused outright rather than clamped - silently
-    -- moving a waypoint somewhere the user did not ask for is worse than
-    -- saying no.
-    local function CommitCoords()
-        local entry = editFrame.entry
-        if not entry then return end
-        local text = coordBox:GetText() or ""
-        local sx, sy = text:match("^%s*(-?[%d%.]+)%s*[,%s]%s*(-?[%d%.]+)%s*$")
-        local nx, ny = tonumber(sx), tonumber(sy)
-        if not (nx and ny) then
-            Print("Coordinates need to look like 45.2, 67.8.")
-            coordBox:SetText(CoordText(entry.uid))
-            return
-        end
-        if nx < 0 or nx > 100 or ny < 0 or ny > 100 then
-            Print("Coordinates have to be between 0 and 100.")
-            coordBox:SetText(CoordText(entry.uid))
-            return
-        end
-        -- Same repointing RenameWaypoint needs, and for the same reason: a
-        -- move is a remove-then-add, so the uid this window is holding stops
-        -- existing the moment the move succeeds.
-        local newUid = MoveWaypoint(entry, nx, ny)
-        if newUid and TomTom:IsValidWaypoint(newUid) then
-            entry.uid = newUid
-            entry.zone = ZoneName(newUid[1]) or entry.zone
-            coordBox:SetText(CoordText(newUid))
-            WayBook:Refresh()
-        end
-    end
+    -- Keystrokes land in the working copy as they are typed and go no further.
+    -- SetText from Populate fires these too, which is harmless: it writes back
+    -- the value it just read from the same table.
+    labelBox:SetScript("OnTextChanged", function(self)
+        if editFrame.work then editFrame.work.title = self:GetText() end
+    end)
+    noteBox:SetScript("OnTextChanged", function(self)
+        if editFrame.work then editFrame.work.note = self:GetText() end
+    end)
+    coordBox:SetScript("OnTextChanged", function(self)
+        if editFrame.work then editFrame.work.coords = self:GetText() end
+    end)
 
     labelBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     labelBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    labelBox:SetScript("OnEditFocusLost", CommitLabel)
-
     noteBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     noteBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    noteBox:SetScript("OnEditFocusLost", CommitNote)
-
     coordBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     coordBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    coordBox:SetScript("OnEditFocusLost", CommitCoords)
 
-    -- Writes into the box and then commits through exactly the same path a
-    -- typed edit takes, so the validation, the move and the refresh all
-    -- behave identically however the numbers got there.
+    -- Moves the working copy to where you are standing, zone and all. Nothing
+    -- is checked against the waypoint's old zone: the zone is editable now, so
+    -- a position read somewhere else is just a new zone.
     setPosBtn:SetScript("OnClick", function()
-        local entry = editFrame.entry
-        if not entry then return end
-        local m, x, y = TomTom:GetCurrentPlayerPosition()
+        local work = editFrame.work
+        if not work then return end
+        local m, x, y = PlayerPosition()
         if not (m and x and y) then
             Print("Could not work out your position here.")
             return
         end
-        -- A move keeps the waypoint on its own map, so a position read
-        -- somewhere else would drop it at those numbers in the wrong zone.
-        if entry.uid and entry.uid[1] ~= m then
-            Print("You are not in that waypoint's zone.")
-            return
-        end
-        coordBox:SetText(("%.1f, %.1f"):format(x * 100, y * 100))
-        CommitCoords()
+        work.mapID = m
+        work.x, work.y = x * 100, y * 100
+        work.continent = ContinentOf(m)
+        coordBox:SetText(CoordText(work.x, work.y))
+        SyncPickers()
     end)
 
     -- EditBoxes do not chain to one another on their own; each one has to be
     -- told what Tab means. HandyNotes and DBM-GUI wire theirs the same way on
     -- this client. The ring wraps, and Shift-Tab walks it backwards.
     --
-    -- Moving focus fires the box's own OnEditFocusLost, so tabbing out of a
-    -- field commits it, exactly as clicking away already did. Deliberately no
-    -- HighlightText on arrival: tabbing to the Note to add to it should not
-    -- leave the whole note selected, one keystroke from being wiped.
+    -- Moving focus only moves focus: nothing is written until Save.
+    -- Deliberately no HighlightText on arrival: tabbing to the Note to add to
+    -- it should not leave the whole note selected, one keystroke from being
+    -- wiped.
     local tabRing = { labelBox, noteBox, coordBox, newBox }
     for i, box in ipairs(tabRing) do
         local nextBox = tabRing[i % #tabRing + 1]
@@ -3002,29 +4361,147 @@ local function BuildEditUI()
         end)
     end
 
+    -- Everything Save does, in one place. Both checks run before the first
+    -- write, so a refused Save changes nothing and leaves the window open for
+    -- the fix. Coordinates outside 0-100 are refused rather than clamped:
+    -- silently moving a waypoint somewhere the user did not ask for is worse
+    -- than saying no.
+    --
+    -- Accepts "45.2, 67.8", "45.2 67.8" and "45,2" style separators equally,
+    -- since the display format uses a comma and typing one back in is the
+    -- obvious thing to do.
+    local function Save()
+        local work, entry = editFrame.work, editFrame.entry
+        if not (work and entry) then return end
+
+        local existing = entry.uid
+        if existing and not StoreIsValid(existing) then
+            Print("That waypoint no longer exists.")
+            editFrame:Hide()
+            return
+        end
+
+        local label = (work.title or ""):match("^%s*(.-)%s*$")
+        if label == "" then
+            Print("A label cannot be empty.")
+            labelBox:SetFocus()
+            return
+        end
+
+        local text = work.coords or ""
+        local sx, sy = text:match("^%s*(-?[%d%.]+)%s*[,%s]%s*(-?[%d%.]+)%s*$")
+        local nx, ny = tonumber(sx), tonumber(sy)
+        if not (nx and ny) then
+            Print("Coordinates need to look like 45.2, 67.8.")
+            coordBox:SetFocus()
+            return
+        end
+        if nx < 0 or nx > 100 or ny < 0 or ny > 100 then
+            Print("Coordinates have to be between 0 and 100.")
+            coordBox:SetFocus()
+            return
+        end
+        -- Text that still reads as the numbers the window opened with keeps
+        -- them at full precision.
+        if work.x and work.y and text == CoordText(work.x, work.y) then
+            nx, ny = work.x, work.y
+        end
+
+        local wp = existing
+        if wp then
+            RenameWaypoint(entry, label)
+            MoveWaypoint(entry, nx, ny, work.mapID)
+        else
+            wp = StoreAdd(work.mapID, nx / 100, ny / 100, label)
+            if not wp then return end
+        end
+
+        SetNote(wp, work.note)
+
+        -- DefineTag hands back the master list's own spelling, and puts a name
+        -- typed into this window on the list for the first time.
+        local tags = {}
+        for _, tagName in ipairs(work.tags) do
+            local canonical = DefineTag(tagName)
+            if canonical then tags[#tags + 1] = canonical end
+        end
+        SetTags(wp, tags)
+        SetFaction(wp, work.faction)
+        PruneUnusedTagDefinitions()
+
+        if existing then
+            WayBook:Refresh()
+        else
+            -- Only a waypoint that did not exist a moment ago draws the eye.
+            -- Same order as the target branch of AddTargetWaypoint: tags are
+            -- in place before the scroll picks a group, and the flash is armed
+            -- before the refresh that consumes it.
+            ScrollToWaypoint(wp)
+            pendingFlashUid = wp
+            WayBook:Refresh()
+        end
+        editFrame:Hide()
+    end
+    saveBtn:SetScript("OnClick", Save)
+
+    -- Fills every control from the working copy.
+    local function Populate()
+        local work = editFrame.work
+        if not work then return end
+        labelBox:SetText(work.title)
+        noteBox:SetText(work.note)
+        coordBox:SetText(work.coords)
+        newBox:SetText("")
+        SyncPickers()
+        RefreshChips()
+    end
+
+    local function FocusLabel()
+        labelBox:SetFocus()
+        labelBox:HighlightText()
+    end
+
+    -- entry is a row from the list, or a draft: no uid, an empty title and the
+    -- map and 0-1 coordinates to start from. Opening an entry while the window
+    -- is already up replaces its contents, since OnShow does not fire again.
     function editFrame:SetEntry(entry)
         self.entry = entry
-        self.title:SetText(entry.title)
+        local uid = entry.uid
+        local work = { tags = {} }
+        if uid then
+            work.title = entry.title or ""
+            work.note = GetNote(uid) or ""
+            work.mapID = uid[1]
+            work.x, work.y = (uid[2] or 0) * 100, (uid[3] or 0) * 100
+            work.tags = GetTags(uid)
+            work.faction = GetFaction(uid)
+        else
+            work.title = entry.title or ""
+            work.note = ""
+            work.mapID = entry.mapID
+            work.x, work.y = (entry.x or 0) * 100, (entry.y or 0) * 100
+        end
+        work.coords = CoordText(work.x, work.y)
+        work.continent = ContinentOf(work.mapID)
+        self.work = work
+        self.title:SetText(uid and entry.title or "New waypoint")
+        if uid then shareBtn:Enable() else shareBtn:Disable() end
+        if self:IsShown() then
+            Populate()
+            FocusLabel()
+        end
     end
 
     editFrame:SetScript("OnShow", function(self)
         self:Raise()
-        local entry = self.entry
-        labelBox:SetText(entry and entry.title or "")
-        noteBox:SetText(entry and GetNote(entry.uid) or "")
-        coordBox:SetText(entry and CoordText(entry.uid) or "")
-        RefreshChips()
-        labelBox:SetFocus()
-        labelBox:HighlightText()
+        Populate()
+        FocusLabel()
     end)
 
-    -- Hiding the frame does not reliably fire OnEditFocusLost for a box that
-    -- still holds focus at that moment (Escape, or clicking the X while
-    -- still typing) - commit both explicitly so nothing typed is lost.
-    editFrame:SetScript("OnHide", function()
-        CommitLabel()
-        CommitNote()
-        CommitCoords()
+    -- Nothing to commit on the way out: the working copy is simply dropped.
+    editFrame:SetScript("OnHide", function(self)
+        self.work = nil
+        self.entry = nil
         CloseDropDownMenus()
     end)
 
@@ -3045,7 +4522,8 @@ local function BuildEditUI()
     -- WayBook opens a dropdown at all. IsMouseOver is a geometric bounds
     -- check rather than a mouse-focus one, for the same reason the collapse
     -- watcher uses it - a click landing on a child button inside the list
-    -- must still count as inside.
+    -- must still count as inside. The zone picker's submenus open as
+    -- DropDownList2 and 3, so a click in any open list counts as inside.
     local dropdownWatcher = CreateFrame("Frame")
     dropdownWatcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
     dropdownWatcher:SetScript("OnEvent", function(_, _, button)
@@ -3053,58 +4531,69 @@ local function BuildEditUI()
         if not editFrame:IsShown() then return end
         local list = _G["DropDownList1"]
         if not (list and list:IsVisible()) then return end
-        if list:IsMouseOver() or addTagDropdown:IsMouseOver() then return end
+        for i = 1, 3 do
+            local l = _G["DropDownList" .. i]
+            if l and l:IsVisible() and l:IsMouseOver() then return end
+        end
+        if addTagDropdown:IsMouseOver() or continentDropdown:IsMouseOver()
+            or zoneDropdown:IsMouseOver() or factionDropdown:IsMouseOver() then
+            return
+        end
         CloseDropDownMenus()
     end)
 end
 
--- Option pages live on the main window as tab content rather than in a window
--- of their own. Each page is a plain container covering the frame's content
--- area, and SelectTab shows one while hiding the rest.
+-- Every option lives in one window that opens over the main list. It is sized
+-- to hold all of them at once, so nothing scrolls and nothing resizes, and each
+-- control sits at a fixed offset from the window's top left corner.
 --
--- Controls are built onto their page exactly the way they used to be built
--- onto the Options window, so every Sync wrapper and RefreshOptions itself are
--- unchanged: syncing a control that happens to sit on a hidden page is
--- harmless, and the cross-page greying (Zone against Group by Zone, the
--- Auto-Tagging sub-options against their master) keeps working across tabs
--- for exactly that reason.
-local function BuildOptionPages()
-    local function Page()
-        local pg = CreateFrame("Frame", nil, frame)
-        pg:SetPoint("TOPLEFT", frame, "TOPLEFT", K.PAGE_INSET, K.PAGE_TOP)
-        pg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -K.PAGE_INSET, K.PAGE_BOTTOM)
-        pg:Hide()
-        return pg
-    end
+-- Every control is registered in optionsFrame.optionControls, a flat list that
+-- RefreshOptions walks to re-sync them. Sync wrappers can lean on settings that
+-- belong to another control (Zone against Group by Zone, the Auto-Tagging
+-- sub-options against their master) because all of them are on screen together.
+local function BuildOptionsWindow()
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
 
-    local general, sortPage, showPage = Page(), Page(), Page()
+    optionsFrame = CreateFrame("Frame", "WayBookOptionsFrame", UIParent, template)
+    optionsFrame:SetSize(580, 724)
+    optionsFrame:SetBackdrop({
+        bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 11, right = 12, top = 12, bottom = 11 },
+    })
+    AddOpaqueBackground(optionsFrame)
+    optionsFrame:SetPoint("CENTER", frame or UIParent, "CENTER", 0, 0)
+    optionsFrame:SetMovable(true)
+    optionsFrame:EnableMouse(true)
+    optionsFrame:RegisterForDrag("LeftButton")
+    optionsFrame:SetScript("OnDragStart", optionsFrame.StartMoving)
+    optionsFrame:SetScript("OnDragStop", optionsFrame.StopMovingOrSizing)
+    optionsFrame:SetClampedToScreen(true)
+    -- Strictly above the main window's own strata, so the list cannot win a tie
+    -- and draw over it.
+    optionsFrame:SetFrameStrata("DIALOG")
+    optionsFrame:SetToplevel(true)
+    optionsFrame:Hide()
 
-    -- One column per page, except Sort, which pairs Sort by and Group by side
-    -- by side: both are short lists and they read as one decision together.
-    local COL, SUB = 6, 16
-    local RCOL, RSUB = 186, 196
+    tinsert(UISpecialFrames, "WayBookOptionsFrame")
 
-    MakeSectionHeading(general, COL, -2, "General")
+    local title = optionsFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    title:SetPoint("TOP", optionsFrame, "TOP", 0, -16)
+    title:SetText("WayBook Options")
+    GrowOnce(title)
 
-    local keepCheck = MakeCheck(general, "WayBookOptKeep",
-        "Keep waypoints on arrival", COL, -24,
-        KeepOnArrivalEnabled, SetKeepOnArrival)
-    keepCheck:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Keep waypoints on arrival")
-        GameTooltip:AddLine(
-            "TomTom deletes a waypoint once you reach it. Ticking this sets that " ..
-            "distance to 0 so your saved places survive visiting them.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    keepCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local close = CreateFrame("Button", nil, optionsFrame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", optionsFrame, "TOPRIGHT", -6, -6)
 
-    local iconCheck = MakeCheck(general, "WayBookOptIcon",
-        "Show minimap button", COL, -48,
+    MakeSectionHeading(optionsFrame, 24, -50, "General")
+
+    local iconCheck = MakeCheck(optionsFrame, "WayBookOptIcon",
+        "Show minimap button", 24, -74,
         MinimapShown, SetMinimapShown)
 
-    local reverseCheck = MakeCheck(sortPage, "WayBookOptReverse",
-        "Reverse sort order", SUB, -112,
+    local reverseCheck = MakeCheck(optionsFrame, "WayBookOptReverse",
+        "Reverse sort order", 34, -400,
         SortDescending,
         function(v) WayBookDB.sortDescending = v end)
     reverseCheck:SetScript("OnEnter", function(self)
@@ -3117,27 +4606,55 @@ local function BuildOptionPages()
     end)
     reverseCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local loginCheck = MakeCheck(general, "WayBookOptLogin",
-        "Clear arrow on login", COL, -72,
+    local loginCheck = MakeCheck(optionsFrame, "WayBookOptLogin",
+        "Clear arrow on login", 24, -98,
         ClearArrowOnLogin,
         function(v) WayBookDB.clearArrowOnLogin = v end)
     loginCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Clear arrow on login")
         GameTooltip:AddLine(
-            "TomTom stores a 'crazy' flag on every waypoint made while its autoqueue " ..
-            "option is on, and re-applies it to each one when it restores them, so " ..
-            "whichever loads last grabs the arrow. This drops it a second after login.",
+            "Starts each session with no arrow, whatever it was pointing at when " ..
+            "you logged out.",
             1, 1, 1, true)
         GameTooltip:Show()
     end)
     loginCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- Right column, under "Confirm deletions".
+    local flashCheck = MakeCheck(optionsFrame, "WayBookOptArrowFlash",
+        "Flash row on activate", 274, -98,
+        ArrowFlash,
+        function(v) WayBookDB.arrowFlash = v end)
+    flashCheck:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Flash row on activate")
+        GameTooltip:AddLine(
+            "Blinks a row blue when a double click sets the arrow on it.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    flashCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local soundCheck = MakeCheck(optionsFrame, "WayBookOptArrowSound",
+        "Play sound on activate", 274, -122,
+        ArrowSound,
+        function(v) WayBookDB.arrowSound = v end)
+    soundCheck:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Play sound on activate")
+        GameTooltip:AddLine(
+            "Plays a short click when a double click sets the arrow.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    soundCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- Swaps the zone/tag header and badge palette for Okabe & Ito's
     -- colorblind-safe six, rather than replacing the default outright,
     -- so anyone who prefers the original palette still can.
-    local colorblindCheck = MakeCheck(general, "WayBookOptColorblind",
-        "Use colorblind-friendly colors", COL, -96,
+    local colorblindCheck = MakeCheck(optionsFrame, "WayBookOptColorblind",
+        "Use colorblind-friendly colors", 24, -122,
         ColorblindMode,
         function(v)
             WayBookDB.colorblindMode = v
@@ -3154,8 +4671,8 @@ local function BuildOptionPages()
     end)
     colorblindCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local barCheck = MakeCheck(general, "WayBookOptBar",
-        "Collapse to text bar", COL, -120,
+    local barCheck = MakeCheck(optionsFrame, "WayBookOptBar",
+        "Collapse to text bar", 24, -146,
         AutoCollapseEnabled, SetAutoCollapse)
     barCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -3169,8 +4686,8 @@ local function BuildOptionPages()
     end)
     barCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local confirmCheck = MakeCheck(general, "WayBookOptConfirmDelete",
-        "Confirm deletions", COL, -144,
+    local confirmCheck = MakeCheck(optionsFrame, "WayBookOptConfirmDelete",
+        "Confirm deletions", 274, -74,
         ConfirmDeletions,
         function(v) WayBookDB.confirmDeletions = v end)
     confirmCheck:SetScript("OnEnter", function(self)
@@ -3184,24 +4701,24 @@ local function BuildOptionPages()
     end)
     confirmCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Column 3, top row.
-    MakeSectionHeading(sortPage, RCOL, -2, "Group by:")
+    -- Middle column, level with "Sort by:".
+    MakeSectionHeading(optionsFrame, 190, -256, "Group by:")
 
     -- Radios, same pattern as "Sort by:" below: the setter always writes its
     -- own mode regardless of the checkbox's own checked/unchecked state, and
     -- RefreshOptions() re-syncs every checkbox afterward so only the true
     -- match ends up ticked.
     local function GroupRadio(name, label, mode, y)
-        return MakeCheck(sortPage, name, label, RSUB, y,
+        return MakeCheck(optionsFrame, name, label, 200, y,
             function() return GroupMode() == mode end,
             function() SetGroupMode(mode) end)
     end
 
-    local groupNoneCheck = GroupRadio("WayBookOptGroupNone", "None", "none", -24)
+    local groupNoneCheck = GroupRadio("WayBookOptGroupNone", "None", "none", -280)
 
-    local groupZoneCheck = GroupRadio("WayBookOptGroupZone", "By Zone", "zone", -46)
+    local groupZoneCheck = GroupRadio("WayBookOptGroupZone", "By Zone", "zone", -304)
 
-    local groupTagCheck = GroupRadio("WayBookOptGroupTag", "By Tag", "tag", -68)
+    local groupTagCheck = GroupRadio("WayBookOptGroupTag", "By Tag", "tag", -328)
     groupTagCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("By Tag")
@@ -3214,15 +4731,16 @@ local function BuildOptionPages()
     end)
     groupTagCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Second row, left of the centered pair.
-    MakeSectionHeading(showPage, COL, -2, "Show in the list:")
+    local groupFactionCheck = GroupRadio("WayBookOptGroupFaction", "By Faction", "faction", -352)
 
-    local labelCheck = MakeCheck(showPage, "WayBookOptLabel",
-        "Label", SUB, -24, ShowLabel,
+    MakeSectionHeading(optionsFrame, 335, -256, "Show in the list:")
+
+    local labelCheck = MakeCheck(optionsFrame, "WayBookOptLabel",
+        "Label", 345, -280, ShowLabel,
         function(v) SetColumn("showLabel", v) end)
 
-    local zoneCheck = MakeCheck(showPage, "WayBookOptZone",
-        "Zone", SUB, -48, ShowZone,
+    local zoneCheck = MakeCheck(optionsFrame, "WayBookOptZone",
+        "Zone", 345, -304, ShowZone,
         function(v) SetColumn("showZone", v) end)
 
     -- Redundant while grouping by zone is on, so it goes flat and unclickable
@@ -3253,8 +4771,8 @@ local function BuildOptionPages()
     zoneCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Not a text column: this gates whether tag badges draw under a row.
-    local tagsCheck = MakeCheck(showPage, "WayBookOptTags",
-        "Tags", SUB, -72, ShowTags,
+    local tagsCheck = MakeCheck(optionsFrame, "WayBookOptTags",
+        "Tags", 345, -328, ShowTags,
         function(v) WayBookDB.showTags = v end)
 
     -- Redundant while grouping by tag is on, exactly like Zone above, so it
@@ -3290,16 +4808,45 @@ local function BuildOptionPages()
     end)
     tagsCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local coordCheck = MakeCheck(showPage, "WayBookOptCoords",
-        "Coordinates", RSUB, -24, ShowCoords,
+    local coordCheck = MakeCheck(optionsFrame, "WayBookOptCoords",
+        "Coordinates", 432, -280, ShowCoords,
         function(v) SetColumn("showCoords", v) end)
 
-    local visitCheck = MakeCheck(showPage, "WayBookOptVisitCol",
-        "Visits", RSUB, -48, ShowVisits,
+    local visitCheck = MakeCheck(optionsFrame, "WayBookOptVisitCol",
+        "Visits", 432, -304, ShowVisits,
         function(v) SetColumn("showVisits", v) end)
 
-    local distCheck = MakeCheck(showPage, "WayBookOptDistCol",
-        "Distance", RSUB, -72, ShowDistance,
+    local factionCheck = MakeCheck(optionsFrame, "WayBookOptFaction",
+        "Faction", 345, -352, ShowFaction,
+        function(v) SetColumn("showFaction", v) end)
+
+    local factionCheckSync = factionCheck.Sync
+    local factionCheckText = factionCheck.Text or factionCheck.text or _G["WayBookOptFactionText"]
+    factionCheck.Sync = function()
+        factionCheckSync()
+        local grouping = GroupByFaction()
+        if grouping then factionCheck:Disable() else factionCheck:Enable() end
+        if factionCheckText then
+            if grouping then
+                factionCheckText:SetTextColor(0.5, 0.5, 0.5)
+            else
+                factionCheckText:SetTextColor(1, 0.82, 0)
+            end
+        end
+    end
+    factionCheck:SetScript("OnEnter", function(self)
+        if not GroupByFaction() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Faction")
+        GameTooltip:AddLine(
+            "Off because Group by Faction is on. The faction already appears on " ..
+            "every header, so the column would only repeat it.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    factionCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local distCheck = MakeCheck(optionsFrame, "WayBookOptDistCol",
+        "Distance", 432, -328, ShowDistance,
         function(v) SetColumn("showDistance", v) end)
     distCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -3312,21 +4859,21 @@ local function BuildOptionPages()
     end)
     distCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Column 2, top row, level with "General".
-    MakeSectionHeading(sortPage, COL, -2, "Sort by:")
+    MakeSectionHeading(optionsFrame, 24, -256, "Sort by:")
 
     -- Mutually exclusive, so each one just writes the mode and the others
     -- untick themselves when RefreshOptions re-syncs.
     local function SortRadio(name, label, mode, y)
-        return MakeCheck(sortPage, name, label, SUB, y,
+        return MakeCheck(optionsFrame, name, label, 34, y,
             function() return SortMode() == mode end,
             function() WayBookDB.sortMode = mode end)
     end
 
-    local sortLabelCheck  = SortRadio("WayBookOptSortLabel",  "Label",        "label",  -24)
-    local sortVisitsCheck = SortRadio("WayBookOptSortVisits", "Visits",       "visits", -46)
-    local sortRecentCheck = SortRadio("WayBookOptSortRecent", "Last visited", "recent", -68)
-    local sortNearCheck   = SortRadio("WayBookOptSortNear",   "Nearest",      "distance", -90)
+    local sortLabelCheck  = SortRadio("WayBookOptSortLabel",  "Label",        "label",  -280)
+    local sortVisitsCheck = SortRadio("WayBookOptSortVisits", "Visits",       "visits", -304)
+    local sortRecentCheck = SortRadio("WayBookOptSortRecent", "Last visited", "recent", -328)
+    local sortNearCheck   = SortRadio("WayBookOptSortNear",   "Nearest",      "distance", -352)
+    local sortFactionCheck = SortRadio("WayBookOptSortFaction", "Faction", "faction", -376)
     sortNearCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Nearest")
@@ -3338,12 +4885,12 @@ local function BuildOptionPages()
     end)
     sortNearCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Second row, right of the centered pair. The master check sits under the
-    -- heading and the three below it are indented, greying out when it is off.
-    MakeSectionHeading(sortPage, COL, -140, "Auto-Tagging")
+    -- Bottom left. The master check sits under the heading and the three
+    -- below it are indented, greying out when it is off.
+    MakeSectionHeading(optionsFrame, 24, -444, "Auto-Tagging")
 
-    local autoTagCheck = MakeCheck(sortPage, "WayBookOptAutoTag",
-        "Auto-tag NPCs", COL, -162,
+    local autoTagCheck = MakeCheck(optionsFrame, "WayBookOptAutoTag",
+        "Auto-tag NPCs", 24, -468,
         AutoTagEnabled,
         function(v) WayBookDB.autoTag = v end)
     autoTagCheck:SetScript("OnEnter", function(self)
@@ -3360,7 +4907,7 @@ local function BuildOptionPages()
     -- The same flat-and-unclickable treatment the Zone and Tags columns get,
     -- driven here by the master check rather than by a grouping mode.
     local function AutoTagSub(name, label, key, y, tip)
-        local cb = MakeCheck(sortPage, name, label, SUB + 10, y,
+        local cb = MakeCheck(optionsFrame, name, label, 44, y,
             function() return Setting(key, true) end,
             function(v) WayBookDB[key] = v end)
         local baseSync = cb.Sync
@@ -3392,22 +4939,22 @@ local function BuildOptionPages()
     end
 
     local autoRankCheck = AutoTagSub("WayBookOptAutoRank",
-        "Rare/Elite", "autoTagRank", -184,
+        "Rare/Elite", "autoTagRank", -492,
         "Tags Rare, Elite, or both, from the target's own classification.")
 
     local autoFactionCheck = AutoTagSub("WayBookOptAutoFaction",
-        "Rep faction", "autoTagFaction", -206,
+        "Rep faction", "autoTagFaction", -516,
         "Tags the reputation the NPC belongs to, read off its tooltip, with any " ..
         "leading \"The\" dropped. Klaxxi, Tillers, Golden Lotus.")
 
     local autoProfCheck = AutoTagSub("WayBookOptAutoProfession",
-        "Profession", "autoTagProfession", -228,
+        "Profession", "autoTagProfession", -540,
         "Tags what the NPC does, from the title under its name. Flight Master, " ..
         "Innkeeper, Quartermaster. The faction is stripped out first, so " ..
         "\"Tillers Quartermaster\" becomes Quartermaster.")
 
-    local arriveSlider = MakeSlider(general, "WayBookOptArrive",
-        "Clear arrow within (yards)", COL + 40, -206, 0, 60, 1,
+    local arriveSlider = MakeSlider(optionsFrame, "WayBookOptArrive",
+        "Clear arrow within (yards)", 165, -196, 0, 60, 1,
         ArriveDistance,
         function(v)
             WayBookDB.arriveDistance = v
@@ -3417,31 +4964,31 @@ local function BuildOptionPages()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Clear arrow on arrival")
         GameTooltip:AddLine(
-            "Drops the crazy arrow once you get this close. The waypoint itself is " ..
+            "Drops the arrow once you get this close. The waypoint itself is " ..
             "never removed. Set to 0 to switch this off.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     arriveSlider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    MakeSectionHeading(showPage, COL, -100, "Sizes")
+    MakeSectionHeading(optionsFrame, 190, -444, "Sizes")
 
     -- A stand-in list row, so both sliders can be judged against the thing they
-    -- actually change without flipping to the List tab and back. It is built
+    -- actually change without looking over at the list. It is built
     -- from the same pieces a real row uses: the text goes through StyleFont, so
     -- RestyleAll resizes it with everything else, and the badge takes its font
     -- and height from BadgeFont/BadgeHeight exactly as the row badges do.
     -- Created with a font object, not bare. A FontString with no font set
     -- throws "Font not set" on the first SetText, which is why AcquireBadge
     -- applies BadgeFont before it ever assigns text.
-    local previewText = showPage:CreateFontString(nil, "ARTWORK",
+    local previewText = optionsFrame:CreateFontString(nil, "ARTWORK",
         "GameFontNormalSmall")
-    previewText:SetPoint("TOPLEFT", showPage, "TOPLEFT", SUB, -124)
+    previewText:SetPoint("TOPLEFT", optionsFrame, "TOPLEFT", 200, -472)
     previewText:SetText(K.COLOR_LABEL .. "Auctioneer Stormwind|r  -  " ..
         K.COLOR_COORDS .. "Stormwind City|r  -  " ..
         K.COLOR_COORDS .. "(58.2, 61.4)|r")
     StyleFont(previewText, "GameFontNormalSmall")
 
-    local previewBadge = CreateFrame("Frame", nil, showPage,
+    local previewBadge = CreateFrame("Frame", nil, optionsFrame,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     previewBadge:SetBackdrop({
         bgFile   = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -3466,7 +5013,7 @@ local function BuildOptionPages()
 
     -- Called by both sliders. The list font moves the text through RestyleAll,
     -- which cannot know about the badge, and the tag font moves nothing at all
-    -- on this page unless something asks it to.
+    -- in this window unless something asks it to.
     local function RefreshPreview()
         previewBadge.text:SetFont(BadgeFont())
         previewBadge:SetSize(previewBadge.text:GetStringWidth() + K.BADGE_PADDING * 2,
@@ -3474,8 +5021,8 @@ local function BuildOptionPages()
     end
     RefreshPreview()
 
-    local fontSlider = MakeSlider(showPage, "WayBookOptFont",
-        "List font size", COL + 40, -176, K.MIN_LIST_FONT_SIZE, K.MAX_LIST_FONT_SIZE, 1,
+    local fontSlider = MakeSlider(optionsFrame, "WayBookOptFont",
+        "List font size", 230, -534, K.MIN_LIST_FONT_SIZE, K.MAX_LIST_FONT_SIZE, 1,
         ListFontSize,
         function(v)
             WayBookDB.listFontSize = v
@@ -3484,8 +5031,8 @@ local function BuildOptionPages()
             WayBook:Refresh()
         end)
 
-    local tagSlider = MakeSlider(showPage, "WayBookOptTagFont",
-        "Tag size", COL + 40, -222, K.MIN_TAG_FONT_SIZE, K.MAX_TAG_FONT_SIZE, 1,
+    local tagSlider = MakeSlider(optionsFrame, "WayBookOptTagFont",
+        "Tag size", 230, -580, K.MIN_TAG_FONT_SIZE, K.MAX_TAG_FONT_SIZE, 1,
         TagFontSize,
         function(v)
             WayBookDB.tagFontSize = v
@@ -3504,7 +5051,7 @@ local function BuildOptionPages()
         GameTooltip:AddLine(
             "Point size for the tag badges under each row, and for the same " ..
             "badges in the Edit window. Separate from the list font so badges " ..
-            "can stay smaller than the labels they sit under. 8 is the default.",
+            "can stay smaller than the labels they sit under. 11 is the default.",
             1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -3513,29 +5060,28 @@ local function BuildOptionPages()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("List font size")
         GameTooltip:AddLine(
-            "Point size for the waypoint list only. Buttons and checkboxes keep " ..
-            "their stock size. 10 is the default.", 1, 1, 1, true)
+            "Point size for the waypoint list only. 13 is the default.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     fontSlider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Four buttons in a 2x2 block at the foot of the General page. They used
-    -- to line the bottom of the Options window; with that window gone this is
-    -- the only page that has room for them and the only one they belong on.
-    -- Anchored to the window rather than to the page, so the lower row lands on
-    -- the same line as Add Waypoint and Clear Arrow do on the List tab. The
-    -- page's own bottom edge sits well above that, which left these floating.
+    -- Five buttons along the foot of the window: three on the upper row, two
+    -- on the lower one. Anchored to the window's bottom edge, so the lower row
+    -- sits at the same height the main window's button row does.
     local function PageButton(label, w, point, x, y, onClick)
-        local b = CreateFrame("Button", nil, general, "UIPanelButtonTemplate")
-        b:SetSize(w, 22)
-        b:SetPoint(point, frame, point, x, y)
+        local b = CreateFrame("Button", nil, optionsFrame, "UIPanelButtonTemplate")
+        b:SetSize(w, 26)
+        b:SetPoint(point, optionsFrame, point, x, y)
         b:SetText(label)
-        ShrinkOnce(b:GetFontString(), K.BUTTON_FONT_DELTA)
+        ShrinkOnce(b:GetFontString(), K.BUTTON_FONT_DELTA + K.UI_FONT_DELTA)
         b:SetScript("OnClick", onClick)
         return b
     end
 
-    local exportBtn = PageButton("Export Waypoints", 168, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y + 26,
+    -- Export, Waypoint Lists and Open Key Bindings share the upper row, so
+    -- they are narrower than the 230 the lower row uses: three of those would
+    -- not fit across the window.
+    local exportBtn = PageButton("Export Waypoints", 155, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y + 30,
         function() ToggleExport() end)
     exportBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -3547,6 +5093,18 @@ local function BuildOptionPages()
         GameTooltip:Show()
     end)
     exportBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local listsBtn = PageButton("Waypoint Lists", 155, "BOTTOM", 0, K.BUTTON_ROW_Y + 30,
+        function() Lists.Toggle() end)
+    listsBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Waypoint Lists")
+        GameTooltip:AddLine(
+            "Lists you saved from a selection, as text to copy out, and a box to " ..
+            "paste someone else's list into.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    listsBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Retail's Settings frame is tried first, and deliberately so. The legacy
     -- standalone KeyBindingFrame still exists on Retail, but loading it there
@@ -3582,7 +5140,7 @@ local function BuildOptionPages()
         return false
     end
 
-    local keysBtn = PageButton("Open Key Bindings", 168, "BOTTOMRIGHT", -18, K.BUTTON_ROW_Y + 26, function()
+    local keysBtn = PageButton("Open Key Bindings", 155, "BOTTOMRIGHT", -18, K.BUTTON_ROW_Y + 30, function()
         if not OpenKeyBindings() then
             Print("Could not open Key Bindings from here. Press Escape, then " ..
                 "Options, then Key Bindings, and scroll to AddOns and WayBook.")
@@ -3600,7 +5158,7 @@ local function BuildOptionPages()
     end)
     keysBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local resetBtn = PageButton("Restore window", 168, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y, function()
+    local resetBtn = PageButton("Restore window", 230, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y, function()
         WayBookDB.point = nil
         WayBookDB.size = nil
         frame:SetSize(K.FRAME_WIDTH, K.FRAME_HEIGHT)
@@ -3616,7 +5174,7 @@ local function BuildOptionPages()
     end)
     resetBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local defaultsBtn = PageButton("Restore defaults", 168, "BOTTOMRIGHT", -18, K.BUTTON_ROW_Y, nil)
+    local defaultsBtn = PageButton("Restore defaults", 230, "BOTTOMRIGHT", -18, K.BUTTON_ROW_Y, nil)
     defaultsBtn:SetScript("OnClick", function()
         WayBookDB.arriveDistance = K.DEFAULT_ARRIVE_DISTANCE
         WayBookDB.listFontSize   = K.DEFAULT_LIST_FONT_SIZE
@@ -3624,6 +5182,8 @@ local function BuildOptionPages()
         WayBookDB.sortDescending = false
         WayBookDB.clearArrowOnLogin = true
         WayBookDB.confirmDeletions  = true
+        WayBookDB.arrowFlash = true
+        WayBookDB.arrowSound = true
         WayBookDB.colorblindMode = false
         WayBookDB.showLabel      = true
         WayBookDB.showZone       = false
@@ -3631,6 +5191,7 @@ local function BuildOptionPages()
         WayBookDB.showCoords     = false
         WayBookDB.showVisits     = false
         WayBookDB.showDistance   = false
+        WayBookDB.showFaction    = false
         WayBookDB.sortMode       = "label"
         WayBookDB.autoTag           = true
         WayBookDB.autoTagRank       = true
@@ -3641,11 +5202,7 @@ local function BuildOptionPages()
         WayBookDB.tagColumnPreGroup  = nil
         SetGroupMode("zone")
         SetMinimapShown(true)
-        SetKeepOnArrival(true)
         SetAutoCollapse(false)
-        if TomTom and TomTom.profile then
-            TomTom.profile.arrow.setclosest = false
-        end
         RestyleAll()
         StartWatching()
         RefreshOptions()
@@ -3654,7 +5211,7 @@ local function BuildOptionPages()
         Print("Options restored to defaults. Notes, tags and tag definitions were left alone.")
     end)
 
-    -- Version and license, small and greyed, at the very bottom of the panel.
+    -- Version and license, small and greyed, above the button rows.
     -- The version is read back out of the TOC rather than written here, so a
     -- release bump stays a one-file edit and this line can never go stale.
     -- The license is a literal on purpose: GetAddOnMetadata only returns
@@ -3664,32 +5221,32 @@ local function BuildOptionPages()
     -- leaves it alone - it is chrome, not list content.
     local GetMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     local version = GetMeta and GetMeta("WayBook", "Version") or "?"
-    -- On the Display page rather than General, whose own bottom is taken up by
-    -- the 2x2 button block. Anchored to the window rather than to the page for
-    -- the same reason those buttons are: the page's bottom edge sits well above
-    -- the window's, which left this floating in the middle of the panel.
-    local footer = showPage:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y)
+    local footer = optionsFrame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    GrowOnce(footer)
+    footer:SetPoint("BOTTOMLEFT", optionsFrame, "BOTTOMLEFT", 18, K.BUTTON_ROW_Y + 60)
     footer:SetText("WayBook v" .. version .. "  |  MIT License")
 
-    -- Flat, exactly as it was on the old window. RefreshOptions walks this
-    -- list without caring which page each control sits on.
-    frame.optionControls = {
-        keepCheck, iconCheck, groupNoneCheck, groupZoneCheck, groupTagCheck,
+    -- A flat list. RefreshOptions walks it and calls each control's Sync.
+    optionsFrame.optionControls = {
+        iconCheck, groupNoneCheck, groupZoneCheck, groupTagCheck, groupFactionCheck,
         reverseCheck, loginCheck, colorblindCheck, barCheck, confirmCheck,
-        labelCheck, tagsCheck, zoneCheck, coordCheck, visitCheck, distCheck,
-        sortLabelCheck, sortVisitsCheck, sortRecentCheck, sortNearCheck,
+        flashCheck, soundCheck,
+        labelCheck, tagsCheck, zoneCheck, coordCheck, visitCheck, distCheck, factionCheck,
+        sortLabelCheck, sortVisitsCheck, sortRecentCheck, sortNearCheck, sortFactionCheck,
         autoTagCheck, autoRankCheck, autoFactionCheck, autoProfCheck,
         arriveSlider, fontSlider, tagSlider,
     }
-
-    return { general = general, sort = sortPage, show = showPage }
 end
 
+-- A numeric loop rather than ipairs. A control that is nil, left behind by a
+-- setting that has since been dropped, ends an ipairs walk at that index and
+-- silently leaves every control after it unsynced.
 function RefreshOptions()
-    if not frame or not frame.optionControls then return end
-    for _, control in ipairs(frame.optionControls) do
-        if control.Sync then control.Sync() end
+    if not optionsFrame or not optionsFrame.optionControls then return end
+    local list = optionsFrame.optionControls
+    for i = 1, #list do
+        local control = list[i]
+        if control and control.Sync then control.Sync() end
     end
 end
 
@@ -3698,72 +5255,24 @@ end
 -- different times and either can exist without the other.
 function RefreshMainControls()
     if not frame or not frame.controls then return end
-    for _, control in ipairs(frame.controls) do
-        if control.Sync then control.Sync() end
+    local list = frame.controls
+    for i = 1, #list do
+        local control = list[i]
+        if control and control.Sync then control.Sync() end
     end
 end
 
--- Tabs. "list" is the waypoint list itself, which is not a page frame but a
--- set of widgets parented straight to the main window, so it toggles as a
--- group rather than as a container. Everything else is one of the five option
--- pages BuildOptionPages returns.
-local optionPages, tabButtons
--- Ordered tab keys, kept alongside the keyed tabButtons table so the strip can
--- be laid out again from scratch whenever the window is resized.
-local tabOrder = {}
-
--- Divides the window's current width into equal columns and pins each tab by
--- both edges. Called once at build and again on every size change, so the
--- strip is always exactly as wide as the window rather than as wide as
--- K.FRAME_WIDTH was when the addon loaded.
-local function LayoutTabs()
-    if not frame or #tabOrder == 0 then return end
-    local MARGIN = 11
-    local span = frame:GetWidth() - MARGIN * 2
-    for i, key in ipairs(tabOrder) do
-        local b = tabButtons and tabButtons[key]
-        if b then
-            local left  = MARGIN + math.floor(span * (i - 1) / #tabOrder)
-            local right = MARGIN + math.floor(span * i / #tabOrder)
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT",  frame, "BOTTOMLEFT", left,  K.TAB_Y)
-            b:SetPoint("TOPRIGHT", frame, "BOTTOMLEFT", right, K.TAB_Y)
-        end
-    end
-end
-local currentTab = "list"
-
-function CurrentTab() return currentTab end
-
-function SelectTab(name)
-    if not frame then return end
-    currentTab = name
-
-    local isList = (name == "list")
-    for _, w in ipairs(frame.listWidgets or {}) do
-        if isList then w:Show() else w:Hide() end
-    end
-    for key, page in pairs(optionPages or {}) do
-        if key == name then page:Show() else page:Hide() end
-    end
-    for key, btn in pairs(tabButtons or {}) do
-        btn:SetSelected(key == name)
-    end
-
-    if isList then
-        WayBook:Refresh()
+-- Shows the Options window over the list, or puts it away if it is already
+-- up. /wb options and the "Toggle options" binding both come through here.
+function ToggleOptions()
+    if not optionsFrame then return end
+    if optionsFrame:IsShown() then
+        optionsFrame:Hide()
     else
         RefreshOptions()
+        optionsFrame:Show()
+        optionsFrame:Raise()
     end
-end
-
--- There is no Options window any more, so this switches the main window to
--- the Options tab, and back to the list if it is already there. Keeps
--- /wb options and the "Toggle options" binding doing something sensible.
-function ToggleOptions()
-    if not frame then return end
-    if not frame:IsShown() then frame:Show() end
-    if CurrentTab() == "general" then SelectTab("list") else SelectTab("general") end
 end
 
 --------------------------------------------------------------------------
@@ -3805,7 +5314,15 @@ local function RestoreFramePosition()
     if not frame then return end
     if WayBookDB.size then
         local w, h = unpack(WayBookDB.size)
-        if w and h then frame:SetSize(w, h) end
+        if w and h then
+            -- Clamped to today's limits. A size saved by an older build can sit
+            -- under the current minimum, and StartSizing enforces the floor the
+            -- instant the grip is grabbed, which reads as the window leaping
+            -- open rather than following the mouse.
+            w = math.max(K.MIN_FRAME_WIDTH,  math.min(K.MAX_FRAME_WIDTH,  w))
+            h = math.max(K.MIN_FRAME_HEIGHT, math.min(K.MAX_FRAME_HEIGHT, h))
+            frame:SetSize(w, h)
+        end
     end
     frame:ClearAllPoints()
     if WayBookDB.point then
@@ -3868,6 +5385,7 @@ local function BuildBarUI()
     local text = barFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     text:SetPoint("CENTER", barFrame, "CENTER", 0, 0)
     text:SetText("WayBook")
+    GrowOnce(text)
     barFrame:SetSize(text:GetStringWidth() + K.BAR_PADDING * 2,
         text:GetStringHeight() + K.BAR_PADDING)
 
@@ -3925,9 +5443,8 @@ local function BuildUI()
     frame:SetToplevel(true)
     frame:SetMovable(true)
     -- SetResizeBounds, not the older SetMinResize/SetMaxResize pair, which this
-    -- client no longer has. The minimums are not arbitrary: the option pages
-    -- are laid out at fixed coordinates, so the window cannot shrink below what
-    -- the tallest of them (Sort/Auto-Tag) and the longest tab label need.
+    -- client no longer has. The minimums are what the list, the search row and
+    -- the button row need.
     frame:SetResizable(true)
     if frame.SetResizeBounds then
         frame:SetResizeBounds(K.MIN_FRAME_WIDTH, K.MIN_FRAME_HEIGHT,
@@ -3947,19 +5464,20 @@ local function BuildUI()
     tinsert(UISpecialFrames, "WayBookFrame")
 
     local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    GrowOnce(title)
     title:SetPoint("TOP", frame, "TOP", 0, -16)
     title:SetText("WayBook")
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -6)
 
-    -- Labelled buttons along the bottom: left, center, right.
-    local function TextButton(label, anchor, relPoint, x, tipTitle, tipBody, onClick, binding)
+    -- Labelled buttons along the bottom: two pinned left, two pinned right.
+    local function TextButton(label, anchor, relPoint, x, tipTitle, tipBody, onClick, binding, width)
         local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        b:SetSize(K.BUTTON_WIDTH, K.BUTTON_HEIGHT)
+        b:SetSize(width or K.BUTTON_WIDTH, K.BUTTON_HEIGHT)
         b:SetPoint(anchor, frame, relPoint, x, K.BUTTON_ROW_Y)
         b:SetText(label)
-        ShrinkOnce(b:GetFontString(), K.BUTTON_FONT_DELTA)
+        ShrinkOnce(b:GetFontString(), K.BUTTON_FONT_DELTA + K.UI_FONT_DELTA)
         b:SetScript("OnClick", onClick)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -3984,15 +5502,39 @@ local function BuildUI()
         "Add Waypoint",
         "With a target selected, saves your position labeled with its name. With no " ..
         "target, saves your position and asks you to name it.",
-        AddTargetWaypoint, "WAYBOOK_ADD_TARGET")
+        AddTargetWaypoint, "WAYBOOK_ADD_TARGET", 115)
+
+    TextButton("Options", "BOTTOMLEFT", "BOTTOMLEFT", 145,
+        "Options",
+        "Everything WayBook can be set to. Opens over the list.",
+        function() ToggleOptions() end, "WAYBOOK_TOGGLE_OPTIONS", 115)
 
     local clearBtn = TextButton("Clear Arrow", "BOTTOMRIGHT", "BOTTOMRIGHT", -18,
         "Clear Arrow",
         "Drops the crazy arrow's target. Waypoints are untouched.",
-        ClearArrow, "WAYBOOK_CLEAR_ARROW")
+        ClearArrow, "WAYBOOK_CLEAR_ARROW", 115)
 
-    -- No Options button: the Options tab replaced it. Add Waypoint and Clear
-    -- Arrow belong to the list, so they come and go with it.
+    -- Save List sits between the Options button and Clear Arrow. Enabled only
+    -- while something is selected, which selection.OnChange keeps true: the
+    -- selection never touches this button itself.
+    local saveBtn = TextButton("Save List", "BOTTOMRIGHT", "BOTTOMRIGHT", -145,
+        "Save List", nil, function() Lists.PromptSave() end, nil, 115)
+    saveBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Save List")
+        GameTooltip:AddLine(
+            "Saves the selected waypoints as a named list you can copy out as " ..
+            "text and give to another WayBook user.", 1, 1, 1, true)
+        if not self:IsEnabled() then
+            GameTooltip:AddLine("Select one or more waypoints first. Click a row, " ..
+                "and shift-click to extend the selection.", 1, 0.6, 0.4, true)
+        end
+        GameTooltip:Show()
+    end)
+    selection.OnChange = function()
+        saveBtn:SetEnabled(next(selection.ids) ~= nil)
+    end
+    selection.OnChange()
 
     -- SearchBoxTemplate brings its own magnifier, placeholder string and clear
     -- button. Auctionator, WeakAuras and Journalator all use it on this client,
@@ -4035,6 +5577,7 @@ local function BuildUI()
     local groupNoneCheck = MainGroupRadio("WayBookGroupNone", "None",    "none", 16)
     local groupZoneCheck = MainGroupRadio("WayBookGroupZone", "By Zone", "zone", 78)
     local groupTagCheck  = MainGroupRadio("WayBookGroupTag",  "By Tag",  "tag",  158)
+    local groupFactionCheck = MainGroupRadio("WayBookGroupFaction", "By Faction", "faction", 228)
 
     -- Anchored to the frame's right edge rather than to the last radio, so a
     -- longer label in some future locale pushes nothing off the panel.
@@ -4099,6 +5642,7 @@ local function BuildUI()
         local label = b:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         label:SetPoint("CENTER", b, "CENTER", 0, 0)
         label:SetText(glyph)
+        GrowOnce(label)
 
         b.Sync = function()
             if GroupMode() == "none" then
@@ -4141,11 +5685,12 @@ local function BuildUI()
         "Collapse all", "Folds every group down to its header.", -52)
 
     frame.controls = {
-        groupNoneCheck, groupZoneCheck, groupTagCheck, sortDirBtn,
+        groupNoneCheck, groupZoneCheck, groupTagCheck, groupFactionCheck, sortDirBtn,
         expandAllBtn, collapseAllBtn,
     }
 
     countText = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    GrowOnce(countText)
     countText:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -96)
     countText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -96)
     countText:SetJustifyH("LEFT")
@@ -4158,150 +5703,14 @@ local function BuildUI()
     content:SetSize(K.FRAME_WIDTH - 56, 1)
     scrollFrame:SetScrollChild(content)
 
-    -- Shown together on the List tab and hidden together on every other one.
-    frame.listWidgets = {
-        searchBox, groupNoneCheck, groupZoneCheck, groupTagCheck, sortDirBtn,
-        expandAllBtn, collapseAllBtn,
-        countText, scrollFrame, addBtn, clearBtn,
-    }
-
-    optionPages = BuildOptionPages()
-
-    -- Which tab art this client actually has, decided once. A texture that
-    -- failed to load reports nil from GetTexture, so this asks the client
-    -- rather than branching on flavor, and a probe frame is thrown away
-    -- immediately rather than left parented to anything.
-    -- Tabs hung below the frame, the way the character sheet and the mailbox
-    -- hang theirs.
-    --
-    -- Built on PanelTabButtonTemplate rather than from raw textures. Two
-    -- hand-rolled attempts got the selected state wrong: the active and
-    -- inactive art are not interchangeable at one size, so swapping the file
-    -- on a fixed-size texture makes the selected tab read as shrinking and
-    -- drops its label off the bottom. The template already knows the correct
-    -- geometry for both states, and Auctionator inherits it on MoP Classic,
-    -- so it is present there at least.
-    --
-    -- Measured off CharacterFrameTab1 on MoP Classic 5.5.4 rather than guessed:
-    -- height 32, anchored TOPLEFT to its parent's BOTTOMLEFT at 11, 2, and the
-    -- template creates Left/Middle/Right plus LeftDisabled/MiddleDisabled/
-    -- RightDisabled. Its own GetWidth reads 10, because the button's width is
-    -- not what draws the tab - PanelTemplates_TabResize sets the Middle
-    -- texture's width and the button's together, and setting only the button
-    -- leaves the art stretching independently. That was the overlapping strip.
-    --
-    -- PanelTemplates_TabResize, SelectTab, SetTab and SetNumTabs are all
-    -- present on that client. Retail and Forever are both unverified, so the
-    -- calls stay guarded. Forever runs mainline FrameXML, which makes the
-    -- template very likely to be there, but nobody has watched these tabs draw
-    -- on it.
-    local TABS = {
-        { key = "list",    label = "List"    },
-        { key = "general", label = "Options" },
-        { key = "sort",    label = "Sort/Auto-Tag" },
-        { key = "show",    label = "Display" },
-    }
-    tabButtons = {}
-    -- No PanelTemplates_TabResize and no overlap. The helper sizes a tab to its
-    -- own label and kept overriding whatever width it was handed, which put
-    -- four tabs at roughly 409px across a 400px frame.
-    --
-    -- Each tab is instead pinned by BOTH its left and right edges to the
-    -- frame's bottom edge, so its width is a consequence of the frame rather
-    -- than a number computed here that has to happen to match. Divide the
-    -- frame into equal columns, hand each tab two anchors, and the strip is
-    -- exactly as wide as the window by construction.
-    -- Positions come from LayoutTabs, called once below and again on every
-    -- resize, so the strip follows the window rather than the width it had at
-    -- load. This loop only builds them.
-    tabOrder = {}
-    for i, tab in ipairs(TABS) do
-        -- Named on the FrameTabN convention the PanelTemplates helpers look up.
-        local name = "WayBookFrameTab" .. i
-        local ok, b = pcall(CreateFrame, "Button", name, frame,
-            "PanelTabButtonTemplate")
-        if not ok or not b then
-            b = CreateFrame("Button", name, frame, "UIPanelButtonTemplate")
-        end
-        b:SetID(i)
-        b:SetText(tab.label)
-        b:SetHeight(K.TAB_HEIGHT)
-        tabOrder[#tabOrder + 1] = tab.key
-
-        -- Pinned to the tab's top rather than centred in it, so the label stays
-        -- level across the strip while the selected tab grows downward beneath
-        -- it. Centring would drag the selected tab's text down with the art.
-        local fs = b:GetFontString()
-        if fs then
-            fs:ClearAllPoints()
-            fs:SetPoint("TOP", b, "TOP", 0, K.TAB_LABEL_Y)
-        end
-
-        -- The template ships two sets of art and neither one is named, so the
-        -- PanelTemplates_SelectTab helpers cannot find them: they look for
-        -- .Left and .LeftDisabled, get nil, and return without effect. Regions
-        -- are therefore sorted by atlas name instead, "activetab" first because
-        -- the selected atlases contain both substrings.
-        --
-        -- The selected set is then hidden permanently. It is drawn for a tab
-        -- that extends upward into a frame, and it ignores the button's height
-        -- entirely, so showing it produced a tab half again as tall as its
-        -- neighbours with a gold gradient bleeding out of it. The unselected
-        -- art sizes correctly, so every tab keeps it and selection is carried
-        -- by the two things that do behave: the tab reaching further down, and
-        -- its label going white against the others' gold.
-        local normalArt = {}
-        for _, region in ipairs({ b:GetRegions() }) do
-            local atlas = region.GetAtlas and region:GetAtlas()
-            if atlas then
-                if atlas:find("activetab", 1, true) then
-                    region:Hide()
-                    region.Show = region.Hide   -- the template re-shows it on state changes
-                else
-                    normalArt[#normalArt + 1] = region
-                end
-            end
-        end
-
-        b.SetSelected = function(self, on)
-            local h = K.TAB_HEIGHT + (on and K.TAB_SELECT_GROW or 0)
-            self:SetHeight(h)
-            -- The art carries its own height from the template, so resizing the
-            -- button alone changed nothing on screen: the tabs stayed at the
-            -- template's 32 and the selected one never visibly moved. Sizing
-            -- the regions is what actually does it, and since each is anchored
-            -- from its top, the extra height on the selected tab grows
-            -- downward past its neighbours.
-            for _, r in ipairs(normalArt) do
-                r:SetHeight(h)
-            end
-            local text = self:GetFontString()
-            if text then
-                -- Pushed down by the same amount the tab grew, so the space
-                -- below the label is identical on every tab and the selected
-                -- one simply gains headroom above its text.
-                text:ClearAllPoints()
-                text:SetPoint("TOP", self, "TOP", 0,
-                    K.TAB_LABEL_Y - (on and K.TAB_SELECT_GROW or 0))
-                if on then
-                    text:SetTextColor(1, 1, 1)
-                else
-                    text:SetTextColor(1, 0.82, 0)
-                end
-            end
-            self:SetEnabled(not on)
-        end
-
-        b:SetScript("OnClick", function() SelectTab(tab.key) end)
-        tabButtons[tab.key] = b
-    end
-
-    -- Lets the helpers address the strip as a set, which is what SetTab wants.
-    frame.numTabs = #TABS
-    if PanelTemplates_SetNumTabs then
-        pcall(PanelTemplates_SetNumTabs, frame, #TABS)
-    end
-    LayoutTabs()
+    -- Empty space below the last row belongs to the scroll frame, not to
+    -- content (which is only as tall as the rows), so a click there lands
+    -- here. Rows and headers are children with their own mouse handling, so
+    -- this only hears clicks that missed all of them.
+    scrollFrame:EnableMouse(true)
+    scrollFrame:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then selection.Clear() end
+    end)
 
     -- Resize grip, tucked into the corner to the right of Clear Arrow so the
     -- two never overlap.
@@ -4311,20 +5720,47 @@ local function BuildUI()
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
-    grip:SetScript("OnMouseUp", function()
-        frame:StopMovingOrSizing()
+    -- Re-anchored to its own top-left corner before any resize. A window that
+    -- has never been dragged is anchored CENTER to UIParent, and sizing from
+    -- the bottom-right against a center anchor sends the corner off by the
+    -- distance between the two, which threw the window down the screen on the
+    -- first grab. Dragging it used to be what fixed this, because StartMoving
+    -- leaves a corner anchor behind.
+    local function PinToCorner()
+        local left, top = frame:GetLeft(), frame:GetTop()
+        if not (left and top) then return end
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+
+    local function SaveGeometry()
         WayBookDB.size = { frame:GetWidth(), frame:GetHeight() }
         local point, _, relPoint, x, y = frame:GetPoint()
         if point then WayBookDB.point = { point, relPoint, x, y } end
-    end)
+    end
 
-    -- Two things do not follow the frame on their own: the scroll child's width
-    -- is frozen at whatever it was built with, and the tab strip divides a
-    -- width rather than tracking one. Both are recomputed here.
+    local sizing = false
+    grip:SetScript("OnMouseDown", function()
+        PinToCorner()
+        sizing = true
+        frame:StartSizing("BOTTOMRIGHT")
+    end)
+    local function StopSizing()
+        if not sizing then return end
+        sizing = false
+        frame:StopMovingOrSizing()
+        SaveGeometry()
+    end
+    grip:SetScript("OnMouseUp", StopSizing)
+    -- Backstop. The cursor leaves the grip as soon as the window stops keeping
+    -- up with it, and a release off the button would otherwise never reach the
+    -- handler above, leaving the window stuck to the mouse.
+    frame:SetScript("OnMouseUp", StopSizing)
+
+    -- The scroll child's width is frozen at whatever it was built with, so it
+    -- is recomputed here.
     frame:SetScript("OnSizeChanged", function(self)
         if content then content:SetWidth(self:GetWidth() - 56) end
-        LayoutTabs()
         if self:IsShown() then WayBook:Refresh() end
     end)
 
@@ -4333,19 +5769,16 @@ local function BuildUI()
     frame:SetScript("OnShow", function(self)
         self:Raise()
         WayBookDB.shown = true
-        -- Always opens on the list. Coming back to whichever options page was
-        -- last open reads as the window having failed to reopen, since the
-        -- waypoints are what it is for.
-        --
-        -- Guarded because OnShow fires during BuildUI, before the tab strip
-        -- exists; the explicit SelectTab at the end of Init covers that pass.
-        if tabButtons and tabButtons.list then SelectTab("list") end
-        -- Settings can move while this window is hidden, so re-tick the row
-        -- rather than trusting its last state.
+        -- Settings can move while this window is hidden, so re-tick the
+        -- option controls and the group-by row rather than trusting their last
+        -- state.
+        RefreshOptions()
         RefreshMainControls()
         WayBook:Refresh()
     end)
     frame:SetScript("OnHide", function(self)
+        -- A window hidden mid-drag would otherwise come back still sizing.
+        StopSizing()
         WayBookDB.shown = false
         -- Captured on the way out as well as on drag stop, so a window moved
         -- by anything other than a drag still comes back where it was left.
@@ -4367,6 +5800,7 @@ local function BuildUI()
         -- are part way through using with it made the bar unusable for
         -- anything except browsing the list.
         if not collapsingToBar then
+            if optionsFrame then optionsFrame:Hide() end
             if exportFrame then exportFrame:Hide() end
             if shareFrame then shareFrame:Hide() end
             if editFrame then editFrame:Hide() end
@@ -4382,8 +5816,10 @@ function Toggle()
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 
--- TomTom already loads LibDataBroker and LibDBIcon, so the minimap button
--- costs nothing extra and gets drag-positioning and hiding for free.
+-- LibDataBroker and LibDBIcon are embedded in Libs\, so the button is always
+-- available. They used to arrive courtesy of TomTom, which is why the guards
+-- below exist at all; they stay because a LibStub lookup that quietly skips the
+-- button beats an error on a client where an embed failed to load.
 local function SetupMinimapButton()
     local ldb = LibStub and LibStub("LibDataBroker-1.1", true)
     local icon = LibStub and LibStub("LibDBIcon-1.0", true)
@@ -4412,14 +5848,34 @@ end
 --------------------------------------------------------------------------
 
 WayBook:RegisterEvent("PLAYER_LOGIN")
-WayBook:SetScript("OnEvent", function()
-    -- Captured before anything is written into the table, because the very
-    -- next line puts a key in it and no later check could tell a brand new
-    -- character from a returning one.
-    local freshProfile = (WayBookDB == nil) or (next(WayBookDB) == nil)
+WayBook:RegisterEvent("PLAYER_LOGOUT")
+WayBook:SetScript("OnEvent", function(_, event)
+    -- The arrow's position and lock state live in the arrow module's frame, so
+    -- they are copied into the saved table on the way out.
+    if event == "PLAYER_LOGOUT" then
+        if WayBookArrow and WayBookDB then
+            WayBookDB.arrowPoint, WayBookDB.arrowX, WayBookDB.arrowY = WayBookArrow:GetPoint()
+            WayBookDB.arrowLocked = WayBookArrow:IsLocked()
+        end
+        return
+    end
 
     WayBookDB = WayBookDB or {}
     WayBookDB.notes = WayBookDB.notes or {}
+
+    -- Every label grew 3pt in this version. Carry a saved size along with it
+    -- once, so a list set before the change comes back in proportion.
+    if not WayBookDB.fontBumped then
+        if WayBookDB.listFontSize then
+            WayBookDB.listFontSize = math.min(K.MAX_LIST_FONT_SIZE,
+                WayBookDB.listFontSize + K.UI_FONT_DELTA)
+        end
+        if WayBookDB.tagFontSize then
+            WayBookDB.tagFontSize = math.min(K.MAX_TAG_FONT_SIZE,
+                WayBookDB.tagFontSize + K.UI_FONT_DELTA)
+        end
+        WayBookDB.fontBumped = true
+    end
 
     -- The font setting used to be a relative offset. Fold any saved offset into
     -- an absolute point size and drop the old key.
@@ -4431,41 +5887,21 @@ WayBook:SetScript("OnEvent", function()
         WayBookDB.fontAdjust = nil
     end
 
-    if not TomTom then
-        Print("TomTom is not loaded. WayBook has nothing to read.")
-        return
-    end
+    -- Left behind by the checkbox this setting used to have. The "Clear arrow
+    -- within" slider does the whole job now, so the key is dropped rather than
+    -- migrated.
+    WayBookDB.keepOnArrival = nil
 
-    -- "Keep waypoints on arrival" used to live entirely in TomTom's shared
-    -- profile.persistence.cleardistance, which is why it was hijacking other
-    -- addons' waypoints too (see ApplyKeepOnArrivalToOwnWaypoints above). Any
-    -- existing profile carries that old on/off state only in the global, so
-    -- migrate it into WayBook's own setting once, then put the global back to
-    -- a normal default so it stops being WayBook's business going forward.
-    --
-    -- New characters skip that migration and start on. A book whose entries
-    -- delete themselves the moment you walk to them is not a book, and
-    -- TomTom's shipped cleardistance would otherwise decide the default for
-    -- someone who has never touched either setting.
-    if WayBookDB.keepOnArrival == nil then
-        if freshProfile then
-            WayBookDB.keepOnArrival = true
-        else
-            WayBookDB.keepOnArrival = TomTom.profile.persistence.cleardistance == 0
+    StoreBuildPins()
+
+    if WayBookArrow then
+        if WayBookDB.arrowPoint then
+            WayBookArrow:RestorePoint(WayBookDB.arrowPoint, WayBookDB.arrowX, WayBookDB.arrowY)
+        end
+        if WayBookDB.arrowLocked ~= nil then
+            WayBookArrow:SetLocked(WayBookDB.arrowLocked)
         end
     end
-    TomTom.profile.persistence.cleardistance =
-        WayBookDB.savedClearDistance or K.DEFAULT_CLEAR_DISTANCE
-    ApplyKeepOnArrivalToOwnWaypoints()
-    TomTom:ReloadWaypoints()
-
-    -- The arrow should just go away when its waypoint clears, not jump to
-    -- the next-closest one - TomTom's own shipped default
-    -- (`arrow.setclosest = true`) does the opposite. Originally a WayBook
-    -- checkbox (1.24.4), removed again in 1.24.6 once it was clear nobody
-    -- would want to undo this behavior - so it is just enforced
-    -- unconditionally every login instead, with no UI to turn it back on.
-    TomTom.profile.arrow.setclosest = false
 
     -- A second grouping axis (first Category in 1.21.0, then Tag in 1.22.0)
     -- meant the old boolean had to become one of several named states, the
@@ -4497,6 +5933,50 @@ WayBook:SetScript("OnEvent", function()
     end
     WayBookDB.categoryColumnPreGroup = nil
 
+    -- Runs after the category migration above, which writes tags under the old
+    -- key format that the import looks for.
+    if not WayBookDB.tomtomImported then
+        ImportFromTomTom()
+    end
+
+    -- The auto-tagger used to write the detected reputation faction into the tag
+    -- list. Move each one into the faction field. A waypoint carrying two faction
+    -- names is left alone, since guessing which one is the faction would be worse
+    -- than leaving both as tags. Works on the raw tables because they are keyed
+    -- by NoteKey strings and there is no uid to rebuild from them.
+    -- Held back until the reputation pane has something in it. The set is
+    -- empty on a login where the client has not filled it yet, and marking the
+    -- migration done against an empty set would retire it without moving
+    -- anything. An untouched flag means it runs again next login.
+    if not WayBookDB.factionsFromTags and next(AutoTag.KnownFactionNames()) then
+        local factionNames = AutoTag.KnownFactionNames()
+        local moved = 0
+        for key, tags in pairs(WayBookDB.tags or {}) do
+            local hasFaction = WayBookDB.factions and WayBookDB.factions[key]
+            if not hasFaction then
+                local found, foundAt, count = nil, nil, 0
+                for i, t in ipairs(tags) do
+                    if factionNames[t] then
+                        found, foundAt, count = t, i, count + 1
+                    end
+                end
+                if count == 1 then
+                    WayBookDB.factions = WayBookDB.factions or {}
+                    WayBookDB.factions[key] = found
+                    table.remove(tags, foundAt)
+                    if #tags == 0 then WayBookDB.tags[key] = nil end
+                    moved = moved + 1
+                end
+            end
+        end
+        PruneUnusedTagDefinitions()
+        WayBookDB.factionsFromTags = true
+        if moved > 0 then
+            Print(("Moved the faction out of the tags on %d waypoint%s."):format(
+                moved, moved == 1 and "" or "s"))
+        end
+    end
+
     -- Catches whatever accumulated before 1.25.1 wired PruneUnusedTagDefinitions
     -- into ToggleTag/DeleteWaypoint - existing profiles can carry a long tail of
     -- test tags nothing ever cleaned up. Also just cheap to re-check every login.
@@ -4506,46 +5986,280 @@ WayBook:SetScript("OnEvent", function()
     -- once, so reconcile them before the first draw.
     SyncZoneColumn(GroupByZone())
 
+    -- A new build moves the window's controls around and can raise the window's
+    -- minimum size, so a geometry saved by the previous one no longer holds the
+    -- layout. Size and position go back to the defaults once per version.
+    do
+        local GetMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+        local version = GetMeta and GetMeta("WayBook", "Version")
+        if version and WayBookDB.layoutVersion ~= version then
+            WayBookDB.size  = nil
+            WayBookDB.point = nil
+            WayBookDB.layoutVersion = version
+        end
+    end
+
     BuildUI()
+    BuildOptionsWindow()
     BuildExportUI()
+    Lists.Build()
     BuildShareUI()
     BuildEditUI()
     BuildBarUI()
     SetupMinimapButton()
 
-    hooksecurefunc(TomTom, "AddWaypoint", QueueRefresh)
-    hooksecurefunc(TomTom, "RemoveWaypoint", QueueRefresh)
-    hooksecurefunc(TomTom, "ReloadWaypoints", QueueRefresh)
-    hooksecurefunc(TomTom, "ClearAllWaypoints", QueueRefresh)
-
-    -- Catches every path that sets the arrow: row clicks, /way, /cway and the
-    -- autoqueue that fires when a waypoint is created.
-    hooksecurefunc(TomTom, "SetCrazyArrow", TrackArrow)
-
-    -- Always the list, never a remembered page. The frame's own OnShow does the
-    -- same on every reopen; this covers the case where the window starts
-    -- hidden and the strip still needs an initial state.
-    --
     -- WayBookDB.tab is left behind by older builds and no longer read. Cleared
     -- rather than migrated, since nothing restores it now.
     WayBookDB.tab = nil
-    SelectTab("list")
 
     if WayBookDB.shown then
         frame:Show()
     end
 
-    -- TomTom restores waypoints during its own login pass and re-applies the
-    -- stored 'crazy' flag to each, so the last one loaded ends up owning the
-    -- arrow. Wait for that to finish, then drop it.
+    -- The arrow module starts with no target, so this has nothing to do today.
+    -- It stays, and so does the setting behind it, so that an arrow which one
+    -- day survives a reload still honors "Clear arrow on login". No delay is
+    -- needed any more: nothing else restores a target during login.
     if ClearArrowOnLogin() then
-        C_Timer.After(1, function()
-            if TomTom and not TomTom:IsCrazyArrowEmpty() then
-                TomTom:SetCrazyArrow(nil)
-            end
-        end)
+        ClearArrow()
     end
 end)
+
+--------------------------------------------------------------------------
+-- Typing a waypoint in: /wb <zone> <x> <y> [title]
+--
+-- Every other way of making a waypoint puts it where the player is standing.
+-- This is the one that makes it somewhere else, so the place has to be named,
+-- and a name has to be turned into a uiMapID before StoreAdd can take it.
+--
+-- The name table comes from hbd.mapData, which already carries every map's
+-- name, type and parent. It is built the first time a name is resolved and
+-- kept after that. A few thousand entries is cheap once and wasteful on every
+-- login by someone who never types a zone name.
+--
+-- Only Zone, Continent and Micro maps go in. The rest are dungeons, orphans
+-- and scenery, and each one is another way for a typed name to match
+-- something nobody meant.
+--
+-- Several zone names repeat across expansions, so one name can own more than
+-- one map. Those get a second name that tells them apart the way a person
+-- would, Name:ParentName, and Name:<mapID> when two share a parent as well.
+-- Nothing is ever picked silently from several: the message lists the
+-- candidates and the user types one of them.
+--
+-- The two locals below are the only file-scope names this adds. The table, the
+-- parsing helpers and the limits live inside the block.
+--------------------------------------------------------------------------
+
+local ResolveZoneName, HandleWaypointCommand
+
+do
+    local MAX_LISTED = 7
+
+    local lookup   -- built on first use: { entries = {...}, byFull = {...}, bareDupes = {...} }
+
+    -- Case and spaces carry no meaning when typing a zone, so "dusk wood" and
+    -- "Duskwood" are the same key.
+    local function Normalize(text)
+        return (text:lower():gsub("%s+", ""))
+    end
+
+    local function BuildLookup()
+        local ok = {
+            [Enum.UIMapType.Zone]      = true,
+            [Enum.UIMapType.Continent] = true,
+            [Enum.UIMapType.Micro]     = true,
+        }
+
+        -- Group by name first; a name is a duplicate only once the whole
+        -- table has been seen.
+        local byName = {}
+        for id, data in pairs(hbd.mapData) do
+            if type(data) == "table" and data.name and data.name ~= "" and ok[data.mapType] then
+                local key = Normalize(data.name)
+                byName[key] = byName[key] or {}
+                table.insert(byName[key], id)
+            end
+        end
+
+        local entries, byFull, bareDupes = {}, {}, {}
+
+        local function Add(nameKey, fullKey, display, id)
+            local e = { nameKey = nameKey, fullKey = fullKey, display = display, id = id }
+            entries[#entries + 1] = e
+            byFull[fullKey] = e
+        end
+
+        for nameKey, ids in pairs(byName) do
+            if #ids == 1 then
+                Add(nameKey, nameKey, hbd.mapData[ids[1]].name, ids[1])
+            else
+                bareDupes[nameKey] = true
+                -- Count each Name:Parent first so a pair that still collides
+                -- falls back to the map id rather than one hiding the other.
+                local qualified, taken = {}, {}
+                for _, id in ipairs(ids) do
+                    local data = hbd.mapData[id]
+                    local parent = data.parent and hbd.mapData[data.parent]
+                    local label = data.name .. ":" .. ((parent and parent.name) or tostring(id))
+                    qualified[id] = label
+                    taken[label] = (taken[label] or 0) + 1
+                end
+                for _, id in ipairs(ids) do
+                    local label = qualified[id]
+                    if taken[label] > 1 then
+                        label = hbd.mapData[id].name .. ":" .. id
+                    end
+                    Add(nameKey, Normalize(label), label, id)
+                end
+            end
+        end
+
+        lookup = { entries = entries, byFull = byFull, bareDupes = bareDupes }
+    end
+
+    local function SortedDisplays(list)
+        local names = {}
+        for i, e in ipairs(list) do names[i] = e.display end
+        table.sort(names, function(a, b) return a:lower() < b:lower() end)
+        return table.concat(names, ", ")
+    end
+
+    -- Returns mapID, resolvedName, or nil, nil, message. The message is a
+    -- sentence ready for Print.
+    function ResolveZoneName(text)
+        text = (text or ""):match("^%s*(.-)%s*$")
+        if text == "" then
+            return nil, nil, "Say which zone the waypoint is in."
+        end
+        if not (hbd and hbd.mapData) then
+            return nil, nil, "Zone names are not available here."
+        end
+
+        -- #1234 is a literal map id and skips the name table. Without it any
+        -- map that Blizzard has typed oddly could not be reached at all.
+        if text:sub(1, 1) == "#" then
+            local id = tonumber(text:match("^#%s*(%d+)$"))
+            if not id then
+                return nil, nil, ("'%s' is not a map id. Write # and the number, like #1234."):format(text)
+            end
+            local data = hbd.mapData[id]
+            if not data then
+                return nil, nil, ("There is no map with id %d."):format(id)
+            end
+            return id, data.name or ("Map " .. id)
+        end
+
+        if not lookup then BuildLookup() end
+        local key = Normalize(text)
+
+        local exact = lookup.byFull[key]
+        if exact then return exact.id, hbd.mapData[exact.id].name end
+
+        if lookup.bareDupes[key] then
+            local found = {}
+            for _, e in ipairs(lookup.entries) do
+                if e.nameKey == key then found[#found + 1] = e end
+            end
+            return nil, nil, ("More than one zone is called %s. Type one of: %s.")
+                :format(text, SortedDisplays(found))
+        end
+
+        -- A colon means the user is already qualifying a name, so the match
+        -- runs against the whole Name:Parent form. Without one it runs against
+        -- the name alone, or typing a continent would match every zone under it.
+        local against = key:find(":", 1, true) and "fullKey" or "nameKey"
+        local found = {}
+        for _, e in ipairs(lookup.entries) do
+            if e[against]:find(key, 1, true) then found[#found + 1] = e end
+        end
+
+        if #found == 1 then
+            return found[1].id, hbd.mapData[found[1].id].name
+        elseif #found == 0 then
+            return nil, nil, ("No zone matches '%s'."):format(text)
+        elseif #found <= MAX_LISTED then
+            return nil, nil, ("'%s' matches more than one zone: %s. Type one of those.")
+                :format(text, SortedDisplays(found))
+        end
+        return nil, nil, ("'%s' matches %d zones. Give more of the name."):format(text, #found)
+    end
+
+    -- A client that writes decimals with a comma is where "17,0 54,8" comes
+    -- from. Comma becomes the point first; if this client's tonumber only
+    -- takes the other form, the point is turned back.
+    local dotWorks = tonumber("1.1") ~= nil
+    local function ToNumber(token)
+        local s = token:gsub(",", ".")
+        if not dotWorks then s = s:gsub("%.", ",") end
+        return tonumber(s)
+    end
+
+    -- One coordinate as typed: digits with an optional decimal part, and an
+    -- optional trailing comma from "17.0, 54.8". The comma-decimal form
+    -- "17,0" has its comma inside the number, so only a final one is dropped.
+    local function CoordToken(token)
+        local body = token:match("^(%d+[%.,]?%d*),$") or token
+        if body:match("^%d+[%.,]?%d*$") then return body end
+    end
+
+    -- Returns true when msg was an argument form, whether or not it made a
+    -- waypoint, so the caller knows to stop. False means the message has no
+    -- coordinate pair and belongs to the existing commands.
+    function HandleWaypointCommand(msg)
+        msg = msg or ""
+        local tokens = {}
+        for first, word, after in msg:gmatch("()(%S+)()") do
+            tokens[#tokens + 1] = { first = first, last = after - 1, word = word }
+        end
+
+        -- The FIRST pair of numbers wins. Both halves of the line can hold
+        -- digits, so something has to break the tie, and the asymmetry is
+        -- this: no zone in the game is named with two numbers running
+        -- together, while titles end that way all the time ("Guard 2 3",
+        -- "Camp 1 2"). Taking the last pair would read those as coordinates
+        -- and swallow the real ones into the zone name. Zone is everything
+        -- before the pair, title is everything after.
+        local at
+        for i = 1, #tokens - 1 do
+            if CoordToken(tokens[i].word) and CoordToken(tokens[i + 1].word) then
+                at = i
+                break
+            end
+        end
+        if not at then return false end
+
+        local x = ToNumber(CoordToken(tokens[at].word))
+        local y = ToNumber(CoordToken(tokens[at + 1].word))
+        local zoneText = msg:sub(1, tokens[at].first - 1)
+        local title = msg:sub(tokens[at + 1].last + 1):match("^%s*(.-)%s*$")
+
+        -- Refused rather than clamped: a waypoint quietly moved somewhere the
+        -- user did not ask for is worse than no waypoint.
+        if not (x and y) or x < 0 or x > 100 or y < 0 or y > 100 then
+            Print("Coordinates run from 0 to 100.")
+            return true
+        end
+
+        local mapID, zoneName, problem = ResolveZoneName(zoneText)
+        if not mapID then
+            Print(problem)
+            return true
+        end
+        if title == "" then title = zoneName end
+
+        local uid = StoreAdd(mapID, x / 100, y / 100, title)
+        if uid then
+            -- Same order as the target branch of AddTargetWaypoint. The Edit
+            -- window stays shut because the title was typed in already.
+            ScrollToWaypoint(uid)
+            pendingFlashUid = uid
+            WayBook:Refresh()
+            Print(("Saved %s in %s."):format(title, zoneName))
+        end
+        return true
+    end
+end
 
 --------------------------------------------------------------------------
 -- Keybindings
@@ -4565,8 +6279,11 @@ function WayBook_ClearArrow()    ClearArrow() end
 SLASH_WAYBOOK1 = "/waybook"
 SLASH_WAYBOOK2 = "/wb"
 SlashCmdList["WAYBOOK"] = function(msg)
-    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-    if msg == "options" or msg == "config" then
+    -- Tried on the raw message: the title in a typed-in waypoint is case
+    -- sensitive, so only the word being tested below is lowercased.
+    if HandleWaypointCommand(msg) then return end
+    local word = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if word == "options" or word == "config" then
         ToggleOptions()
     else
         Toggle()

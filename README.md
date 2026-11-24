@@ -1,55 +1,72 @@
 # WayBook
 
-An address book for your TomTom waypoints.
+An address book for your waypoints.
 
-WayBook turns the waypoints you already save with TomTom into a browsable,
-searchable list. Click a row and the crazy arrow points at it. Give any
-waypoint a note and as many reusable tags as you want, and WayBook tracks how
-often you go there and when you were last there.
+Save a place, give it a note and as many reusable tags as you want, and find
+it again in a browsable, searchable list. Double-click a row and WayBook's
+arrow points you at it. It keeps count of how often you go there and when you
+were last there.
 
-**Requires [TomTom](https://www.curseforge.com/wow/addons/tomtom).** WayBook
-does nothing on its own.
+WayBook stands on its own. It needs no other addon.
+
+Upgrading from a version before 1.29.0? Your waypoints come across by
+themselves the first time you log in, so long as TomTom is still installed at
+that moment. Nothing is written back to it, and it is never read again
+afterwards.
 
 **[Read the user guide](https://hrudrak-waybook.github.io/WayBook/)** for the
 full walkthrough.
 
-Runs on Retail, on WoW Forever and on Mists of Pandaria Classic. Retail and
-MoP Classic were tested on 2026-08-16, against Retail 12.1.0 and MoP Classic
-5.5.4. Forever shares the Retail build and has not been tested on a live
-Forever client yet.
+Runs on Retail, on WoW Forever and on Mists of Pandaria Classic. Forever
+shares the Retail build.
+
+1.29.0 rebuilt the addon from the inside out, and none of it has been run on a
+live client yet. The version before it was tested on 2026-08-16 against Retail
+12.1.0 and MoP Classic 5.5.4.
 
 ## Features
 
 - **Search** across labels, zones and notes. Space-separated words are ANDed,
   so `bank org` and `org bank` both find the Orgrimmar bank.
-- **Group** by zone, by tag, or not at all. Grouping by tag is true
+- **Group** by zone, by tag, by faction, or not at all. Grouping by tag is true
   many-to-many: a waypoint tagged "Auctioneer, Klaxxi, Quartermaster" appears
   under all three headers.
 - **Tags** you define once and reuse, shown as small pill badges under each
   row, sized by their own slider. Unused tags prune themselves out of the
   picker automatically.
+- **Faction** as a field of its own, picked in the Edit window or filled in
+  from your target's reputation. Show it on the row, or sort by it.
 - **Notes** per waypoint, free text, searchable.
 - **Visit tracking** with a count and a last-visited timestamp.
 - **Distance column** and a nearest-first sort, both live-updating as you move.
-- **Choose your columns**: label, zone, tags, coordinates, visits, distance.
+- **Choose your columns**: label, zone, faction, tags, coordinates, visits, distance.
 - **Book icon** on any waypoint tagged "Quest".
 - **Its own map art**: waypoints you add through WayBook show the WayBook logo
-  on the world map and a gold arrow on the minimap, both drawn larger than
-  TomTom's default so they are easy to pick out. Waypoints made any other way
-  keep your TomTom theme.
+  on the world map and a gold arrow on the minimap, drawn large enough to
+  pick out at a glance.
 - **Share** a waypoint as a `/way` line, copyable or inserted into your chat
-  box, by shift-clicking a row.
+  box. `/way` is the common currency for coordinates in WoW, so the line works
+  for whoever you hand it to.
+- **Waypoint lists.** Select a set of rows, save them under a name, and hand
+  the lot to another WayBook user as a block of text. Notes and tags travel
+  with them. A list that came in through an import can be removed again whole,
+  waypoints and all.
+- **Type a waypoint in** for somewhere you have never been:
+  `/wb Duskwood 17.0 54.8 Night Watch Guard #3`.
+- **Continent and zone pickers** in the Edit window, so a waypoint can be moved
+  anywhere, not just within the zone it was made in. The Zone list is one flat
+  list of the chosen continent's zones.
 - **Export** the whole book, or just what your search currently matches.
 - **Collapse to a text bar**, opt-in, so WayBook stays available without
   occupying the screen. Click the bar to open the list, click it again to put
   it away.
 - **Colorblind-friendly palette** as an option, using the Okabe-Ito color set.
-- **Tabbed interface**: List, Options, Sort/Auto-Tag and Display, along the bottom
-  of the window. No separate options window to lose behind things.
+- **A list-only main window.** The **Options** button at the bottom opens one
+  window that holds every setting, all visible at once with no scrolling.
 - **Resizable window**, dragged from the corner grip. The list widens with it,
   and the size is remembered.
-- **Live size preview** on the Display tab, so the two size sliders can be
-  judged without flipping back to the list.
+- **Live size preview** under Sizes in the Options window, so the two size
+  sliders can be judged as you drag them.
 - **Four key bindings**, none set by default.
 
 Everything is saved per character. Different characters want to remember
@@ -60,14 +77,15 @@ different places.
 Install through the CurseForge app, or drop the `WayBook` folder into
 `World of Warcraft\_retail_\Interface\AddOns\`,
 `World of Warcraft\_forever_\Interface\AddOns\` or
-`World of Warcraft\_classic_\Interface\AddOns\`. Install TomTom first.
+`World of Warcraft\_classic_\Interface\AddOns\`.
 
 ## Slash commands
 
 | Command | Result |
 |---|---|
 | `/waybook` or `/wb` | Open the main window |
-| `/waybook options` or `/wb config` | Switch to the Options tab |
+| `/waybook options` or `/wb config` | Open or close the Options window |
+| `/wb <zone> <x> <y> <title>` | Add a waypoint. The title is optional |
 
 ## Key bindings
 
@@ -85,10 +103,11 @@ default.
 
 | Action | Result |
 |---|---|
-| Left-click | Point the arrow at this waypoint |
-| Right-click | Open the Edit window for label, note and tags |
-| Shift-click | Open the Share window |
-| Red minus | Delete. Asks first, unless you turn "Confirm deletions" off on the Options tab |
+| Click | Select the row |
+| Shift-click | Select every row from the last one you selected down to this one |
+| Double-click | Point the arrow at this waypoint. The row flashes blue and a chime plays |
+| Right-click | Open the Edit window for label, note, tags and faction, where the Share button lives |
+| Red minus | Delete. Asks first, unless you turn "Confirm deletions" off in the Options window |
 
 ## License
 

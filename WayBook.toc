@@ -1,12 +1,15 @@
 ## Interface: 50504
 ## Title: WayBook
-## Notes: Clickable directory of your saved TomTom waypoints, grouped and colored by zone
+## Notes: Clickable directory of your saved waypoints, grouped and colored by zone. Needs no other addon.
 ## Author: Hrudrak
-## Version: 1.28.0
+## Version: 1.30.0
 ## License: MIT
+## X-Embeds: HereBeDragons-2.0, HereBeDragons-Pins-2.0, LibDataBroker-1.1, LibDBIcon-1.0, LibStub, CallbackHandler-1.0
 ## IconTexture: Interface\AddOns\WayBook\WayBook-Icon.tga
-## Dependencies: TomTom
+## OptionalDeps: TomTom
 ## SavedVariablesPerCharacter: WayBookDB
 ## X-Curse-Project-ID: 1651700
 
+Libs\Libs.xml
+WayBook_Arrow.lua
 WayBook.lua

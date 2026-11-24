@@ -1,5 +1,10 @@
 # WayBook — feature ideas
 
+> All eight were built on 2026-11-23 and ship in 1.29.0. Nothing below is
+> outstanding. It is kept as the record of what was decided and why, since the
+> reasoning behind the TomTom divorce and the list format is not recoverable
+> from the code.
+
 Specced, not built. Standalone operation leads the list because it changes three
 of the other four features, and answers one of them outright.
 
@@ -295,14 +300,32 @@ WayBook's own store.
 
 ### Open questions
 
-1. Where does the Share window move to, now that shift-click is taken? Ctrl-click, or does Save List with a single waypoint selected replace it outright?
-2. Named lists in SavedVariables, a copyable text block, or both?
-3. Chat sending for lists: drop it, or chunk it?
-4. Compressed short code with two new libraries, or plain readable text?
-5. Should an imported list stay known as a list, so it can be removed again in one action?
-6. Do incoming notes and tags apply automatically, or does the receiver choose?
-7. What happens on import when a waypoint already exists at that spot under a different title?
-8. Settled: the list format is WayBook's own and does not double as a `/way` paste. The existing per-waypoint `/way` copy and Send to Chat cover that separately.
+Settled on 2026-11-22:
+
+1. **The Share window moves into the Edit window.** Right-click already opens
+   Edit, which gains a Share button. One window holds everything about a single
+   waypoint, and shift-click is free for multi-select.
+2. **Lists never go over chat.** Far too long for 255 characters, and chunking
+   would spam the channel. The copy box is the only route out: paste it into
+   Discord, a whisper or a forum by hand. Single waypoints keep Send to Chat
+   exactly as it works today.
+3. **No compression library.** With chat out of the picture there is no length
+   pressure, so the format stays plain readable text.
+4. **Both named lists and a copyable text block**, as originally asked: saved
+   lists live in SavedVariables, and any list can be rendered to text to hand
+   over.
+5. The list format is WayBook's own and does not double as a `/way` paste. The
+   existing per-waypoint `/way` copy and Send to Chat cover that separately.
+
+Settled on 2026-11-23:
+
+6. **An imported list stays known as a list**, so a set that turns out to be
+   junk can be removed in one action rather than twenty.
+7. **Incoming notes and tags apply.** The sender wrote them to be useful, and
+   the receiver can edit or clear any of them afterwards.
+8. **A collision is skipped, and the import says so.** Same coordinates under a
+   different name means the receiver already knows that spot, and silently
+   overwriting a note they wrote themselves is the one outcome nobody wants.
 
 ---
 
@@ -329,12 +352,12 @@ a stored timestamp.
 The hover tooltip spells out the click rules in four lines (1932-1936) and needs
 rewording. Right-click to Edit and the red minus are untouched.
 
-### Open question
+### Decided shape
 
-What should a single left click do? With shift-click selecting and double-click
-setting the arrow, plain click has nothing left. Leaving it inert is honest.
-Making it select, with shift-click extending a range, is the convention most list
-UIs follow and would read naturally here.
+Settled on 2026-11-22. A plain left click selects the row. Shift-click extends
+the selection, double-click sets the arrow, right-click opens Edit. Selection is
+what enables the Save List button in idea 2, so the two features share one
+gesture set rather than inventing separate ones.
 
 ---
 
@@ -368,10 +391,15 @@ Owning the arrow opens a second option: the arrow itself could acknowledge the
 new target, a brief pulse as it swings onto the new heading. The row flash is
 still the cheaper answer and the one the user is looking at when they click.
 
-### Open questions
+### Decided shape
 
-1. Flash, sound, or both with sound off by default?
-2. Should clearing the arrow get its own signal?
+Settled on 2026-11-22. Both a flash and a sound, both on by default, each with
+its own checkbox in Options so either can be turned off. The flash is blue, to
+read differently from the light gold one a newly created waypoint already gets.
+
+Still open:
+
+1. Should clearing the arrow get its own signal?
 
 ---
 

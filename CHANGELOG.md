@@ -1,5 +1,70 @@
 # WayBook changelog
 
+## 1.30.0
+
+Waypoints know which faction they belong to, the settings have a window of their own again, and every piece of text is bigger.
+
+### New
+
+- A waypoint carries a **Faction** of its own, picked from a dropdown beside Tags in the Edit window. The list is your own reputations, plus any faction already saved on a waypoint so one that drops off the pane stays pickable.
+- Saving a waypoint while an NPC is targeted fills that field from the NPC's tooltip. The reputation used to arrive as a tag, where "Stormwind" sat in the list looking like a zone.
+- **Faction** joins Show in the list as a column, Sort by as an order, and Group by as an axis. A waypoint with no faction sits at the bottom of that sort whichever way it runs, and collects under a "No faction" header when grouped.
+- The faction shows on the hover tooltip, under the tags.
+
+### Changed
+
+- The tab strip is gone. The main window shows the list and nothing else.
+- An **Options** button sits along the bottom of the list, between Add Waypoint and Save List. It opens a settings window over the top of the list, sized to show everything at once. Escape or its X closes it, and so does closing the list.
+- Everything that was spread across the Options, Sort/Auto-Tag and Display tabs now lives on that one window: General settings and the arrival slider at the top, then Sort by, Group by and Show in the list side by side, then Auto-Tagging next to Sizes.
+- Every label, button and slider title is 3 points larger. A list font size you had already set is carried up by the same 3 points on your first login, so the list keeps its proportions.
+- "Flash row" and "Play sound" are now "Flash row on activate" and "Play sound on activate".
+- Saved waypoint lists show a bullet before each name.
+- The main window shrinks smaller than it used to, down to 530 by 352. The settings no longer have to fit inside it.
+- The Continent picker lists continents. "All zones" is gone, and with it the hundreds of instance and scenery maps it carried, so the Zone picker is one flat list with no submenus to open. A zone that hangs off another zone rather than straight off its continent is placed by walking up the chain, so it still appears.
+- Picking a different continent sets the Zone to the first one on it.
+
+### Fixed
+
+- Clicking the resize corner no longer throws the window to the bottom of the screen. It happened on a window that had not been dragged anywhere since login.
+- Slider titles show from the moment the settings open. They used to stay blank, with no handle on the track, until the slider was clicked.
+- Every checkbox and slider in the settings follows its saved value again. One dead entry in the refresh list was stopping the sweep at the first control and leaving the rest showing whatever they were built with.
+
+### Note for anyone upgrading
+
+- The window size and position reset once on this upgrade, so the new minimum size can take effect. Put it back where you like it.
+- A tag that names one of your reputations moves into the waypoint's Faction field on your first login, and WayBook says how many it moved. A waypoint carrying two such tags is left alone, since picking one of them would be a guess.
+
+## 1.29.0
+
+WayBook stands on its own. TomTom is no longer needed for anything.
+
+### New
+
+- WayBook keeps its own waypoints, draws its own map and minimap pins, and points its own arrow. Nothing is shared with another addon any more.
+- The arrow is new: a broad gold chevron that turns as you do, with the name of where you are going above it and the distance below. Drag it anywhere you like.
+- Your existing waypoints come across by themselves the first time you log in after upgrading, along with every note, tag and visit count. WayBook says in chat how many it brought over.
+- Type a waypoint in from the chat box: `/wb Duskwood 17.0 54.8 Night Watch Guard #3`. Partial zone names work, so does `dusk`. Leave the title off and it takes the zone name.
+- The Edit window has a continent picker and a zone picker, so a waypoint can be moved to a zone you have never set foot in. Typing coordinates used to be limited to the zone the waypoint was made in.
+- Save a set of waypoints as a named list and hand it to another WayBook user as a block of text. Notes and tags travel with it. Good for a quest chain or a run of rare spawns.
+- Clicking a row selects it, and Shift-clicking selects a range. Selecting anything enables the Save List button.
+- Setting the arrow flashes the row blue and plays a chime. Either can be turned off on the Options tab.
+
+### Improved
+
+- Double-click a row to set the arrow. A single click used to do it, which made selecting a row impossible.
+- Nothing in the Edit window is saved until you click Save. Cancel, Escape and the X all discard. Add no longer creates a waypoint up front, so backing out leaves no stray "New waypoint" in the list.
+- Renaming a waypoint, or correcting its coordinates, now changes the waypoint instead of deleting it and building a replacement. That was never visible, but it was how notes and visit counts used to go missing.
+- Removing a waypoint in another addon can no longer empty your book.
+- Sharing a single waypoint moved onto the Edit window, since Shift-click now selects. Right-click a row, then Share.
+- The "Keep waypoints on arrival" checkbox is gone. Nothing removes a waypoint when you reach it any more, so the only question left is whether the arrow switches itself off, and the "Clear arrow within (yards)" slider already answered that. Set the slider to 0 to keep the arrow pointing.
+- The position button in the Edit window moves a waypoint to where you are standing, zone included. It used to refuse unless you were already in the waypoint's own zone.
+
+### Note for anyone upgrading
+
+- Keep TomTom installed until you have logged in once on each character. The import reads TomTom's saved waypoints, and it cannot read them if TomTom has already been removed. Uninstall it afterwards at your leisure.
+- Notes and tags belonging to waypoints TomTom no longer holds are dropped during the import. WayBook says how many.
+- `/way` belongs to TomTom. Once TomTom is gone, a `/way` line pasted into your own chat does nothing. WayBook still hands them out, because they work for whoever you send them to.
+
 ## 1.28.0
 
 The list holds the waypoints you saved in WayBook and nothing else, and WayBook runs on WoW Forever.
