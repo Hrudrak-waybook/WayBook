@@ -14,3 +14,6 @@ ignore:
     - docs
     - WayBook_TestPlan_v1_2.html
     - IDEAS.md
+    # The arrow texture generator. Source for a .tga that is already built
+    # and shipped, so a player has no use for it.
+    - tools
