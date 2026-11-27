@@ -20,9 +20,10 @@ full walkthrough.
 Runs on Retail, on WoW Forever and on Mists of Pandaria Classic. Forever
 shares the Retail build.
 
-1.29.0 rebuilt the addon from the inside out, and none of it has been run on a
-live client yet. The version before it was tested on 2026-08-16 against Retail
-12.1.0 and MoP Classic 5.5.4.
+1.29.0 and 1.30.0 rebuilt the addon from the inside out, and testing is still
+going on. MoP Classic has been through it, Retail is part way, and Forever has
+not been loaded at all. The last version tested end to end was 1.28.0, on
+2026-08-16, against Retail 12.1.0 and MoP Classic 5.5.4.
 
 ## Features
 

@@ -6,7 +6,7 @@ Waypoints know which faction they belong to, the settings have a window of their
 
 ### New
 
-- A waypoint carries a **Faction** of its own, picked from a dropdown beside Tags in the Edit window. The list is your own reputations, plus any faction already saved on a waypoint so one that drops off the pane stays pickable.
+- A waypoint carries a **Faction** of its own, picked from a dropdown beside Tags in the Edit window. The menu opens on **None**, then one entry for each expansion header in your reputation pane, and each of those opens a submenu holding that expansion's factions. The group carrying the waypoint's current faction is tinted green, so a waypoint that already has one says where to look instead of making you open every group. **Other** collects the factions your reputation pane files under no header. **Already in your book** holds a faction saved on a waypoint that has since left the pane, so it stays pickable.
 - Saving a waypoint while an NPC is targeted fills that field from the NPC's tooltip. The reputation used to arrive as a tag, where "Stormwind" sat in the list looking like a zone.
 - **Faction** joins Show in the list as a column, Sort by as an order, and Group by as an axis. A waypoint with no faction sits at the bottom of that sort whichever way it runs, and collects under a "No faction" header when grouped.
 - The faction shows on the hover tooltip, under the tags.
@@ -22,12 +22,17 @@ Waypoints know which faction they belong to, the settings have a window of their
 - The main window shrinks smaller than it used to, down to 530 by 352. The settings no longer have to fit inside it.
 - The Continent picker lists continents. "All zones" is gone, and with it the hundreds of instance and scenery maps it carried, so the Zone picker is one flat list with no submenus to open. A zone that hangs off another zone rather than straight off its continent is placed by walking up the chain, so it still appears.
 - Picking a different continent sets the Zone to the first one on it.
+- The preview row in Sizes sits below the List font size and Tag size sliders rather than above them, centred on the window.
+- The Open Key Bindings tooltip says the four bindings sit under their own WayBook heading, which is where the game lists them. It used to say AddOns.
 
 ### Fixed
 
 - Clicking the resize corner no longer throws the window to the bottom of the screen. It happened on a window that had not been dragged anywhere since login.
 - Slider titles show from the moment the settings open. They used to stay blank, with no handle on the track, until the slider was clicked.
 - Every checkbox and slider in the settings follows its saved value again. One dead entry in the refresh list was stopping the sweep at the first control and leaving the rest showing whatever they were built with.
+- The Continent picker lists each continent once on Retail. Retail files one continent name under several map ids at a time, which put Eastern Kingdoms in the menu three times and Kalimdor twice, with no way to tell which was which. Those entries are merged onto one and their zones pooled, so nothing filed under a secondary id goes missing. MoP Classic never had the duplicates.
+- Zone names read plainly again on Retail. Two maps of the same name under one continent are the same place, and keeping both forced labels down to "Azsuna (1187)", since a parent name could not separate them either. The duplicate is dropped now and the qualifier is gone.
+- The preview row stays inside the settings window on Retail, whose default font is wider than MoP Classic's at the same point size. It used to run off the right edge. A long row wraps inside the window instead.
 
 ### Note for anyone upgrading
 

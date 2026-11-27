@@ -1061,6 +1061,10 @@ end
 -- a header when grouped that way, instead of vanishing.
 K.UNTAGGED = "Untagged"
 K.NO_FACTION = "No faction"
+-- Headers for the picker: factions the reputation pane does not file under
+-- one, and names saved on a waypoint that have since left the pane.
+K.LOOSE_FACTIONS = "Other"
+K.SAVED_FACTIONS = "Already in your book"
 
 -- Only ever computes zone-based grouping: every waypoint has exactly one
 -- zone, so a single groupKey/color per entry is unambiguous there. Tag
@@ -1619,6 +1623,54 @@ function AutoTag.KnownFactionNames()
     return names
 end
 
+-- The same sweep as KnownFactionNames, but keeping the shape the reputation
+-- pane shows: each expansion header and the factions filed under it. The
+-- picker needs this because a flat list of every faction runs off the top and
+-- the bottom of the screen at once, with nothing to scroll it.
+--
+-- A header that carries reputation in its own right, Guild being the usual
+-- one, is both the group and its own first entry.
+--
+-- The collapsed-header limitation described above applies here too: a group
+-- the player has folded up in their reputation pane contributes nothing,
+-- because the game does not enumerate its rows.
+function AutoTag.FactionTree()
+    local order, groups = {}, {}
+    local function group(name)
+        if not groups[name] then
+            groups[name] = {}
+            order[#order + 1] = name
+        end
+        return groups[name]
+    end
+
+    local getData = (C_Reputation and C_Reputation.GetFactionDataByIndex)
+        or function(i)
+            local name, _, _, _, _, _, _, _, isHeader, _, hasRep, _, isChild = GetFactionInfo(i)
+            if not name then return nil end
+            return { name = name, isHeader = isHeader, hasRep = hasRep, isChild = isChild }
+        end
+    local getNum = (C_Reputation and C_Reputation.GetNumFactions) or GetNumFactions
+    if not getNum then return order, groups end
+
+    local current
+    for i = 1, (getNum() or 0) do
+        local data = getData(i)
+        if data and data.name then
+            local withRep = data.isHeaderWithRep or data.hasRep
+            if data.isHeader and not data.isChild then
+                current = data.name
+                local g = group(current)
+                if withRep then g[#g + 1] = data.name end
+            else
+                local g = group(current or K.LOOSE_FACTIONS)
+                g[#g + 1] = data.name
+            end
+        end
+    end
+    return order, groups
+end
+
 -- The localized word the tooltip's level line starts with, used to tell a
 -- level line apart from a subtitle. Derived from the game's own format string
 -- rather than hardcoded, the same way Leatrix_Plus does it on this client.
@@ -1796,25 +1848,36 @@ function AutoTag.TargetAutoTags()
     return tags, factionResult
 end
 
--- The reputation pane is the starting list. Names already saved on waypoints
--- are added to it, so a faction that has since dropped off the pane stays
--- pickable and a saved value never shows as missing.
-local function FactionChoices()
-    local seen, list = {}, {}
-    local function add(name)
+-- The reputation pane is the starting list, kept in the groups it shows them
+-- in. Names already saved on waypoints are added under a group of their own,
+-- so a faction that has since dropped off the pane stays pickable and a saved
+-- value never shows as missing.
+local function FactionGroups()
+    local order, groups = AutoTag.FactionTree()
+    local seen = {}
+    for _, name in ipairs(order) do
+        for _, faction in ipairs(groups[name]) do seen[faction] = true end
+    end
+
+    local extra = {}
+    for _, name in pairs(WayBookDB.factions or {}) do
         if type(name) == "string" and name ~= "" and not seen[name] then
             seen[name] = true
-            list[#list + 1] = name
+            extra[#extra + 1] = name
         end
     end
-    for name in pairs(AutoTag.KnownFactionNames()) do add(name) end
-    for _, name in pairs(WayBookDB.factions or {}) do add(name) end
-    table.sort(list, function(a, b)
+    if #extra > 0 then
+        order[#order + 1] = K.SAVED_FACTIONS
+        groups[K.SAVED_FACTIONS] = extra
+    end
+
+    local function byName(a, b)
         local la, lb = a:lower(), b:lower()
         if la ~= lb then return la < lb end
         return a < b
-    end)
-    return list
+    end
+    for _, name in ipairs(order) do table.sort(groups[name], byName) end
+    return order, groups
 end
 
 local function ScrollToWaypoint(uid)
@@ -4065,7 +4128,7 @@ local function BuildEditUI()
     local mapLists
     local function MapLists()
         if mapLists then return mapLists end
-        local lists = { continents = {}, zonesOf = {}, zones = {}, continentOf = {} }
+        local lists = { continents = {}, zonesOf = {}, continentOf = {} }
         if not (hbd and hbd.mapData) then return lists end
 
         local function NameOf(id, data)
@@ -4091,15 +4154,12 @@ local function BuildEditUI()
             return found
         end
 
-        local byName, byLabel = {}, {}
         for id, data in pairs(hbd.mapData) do
             if type(data) == "table" and data.name and data.name ~= ""
                 and data.mapType == Enum.UIMapType.Zone then
                 local cid = ContinentFor(id)
                 if cid then
                     local e = { id = id, name = NameOf(id, data) }
-                    lists.zones[#lists.zones + 1] = e
-                    byName[e.name] = (byName[e.name] or 0) + 1
                     lists.continentOf[id] = cid
                     local group = lists.zonesOf[cid]
                     if not group then
@@ -4115,20 +4175,72 @@ local function BuildEditUI()
             end
         end
 
-        for _, e in ipairs(lists.zones) do
-            e.label = e.name
-            if byName[e.name] > 1 then
-                local data = hbd.mapData[e.id]
-                local parent = data.parent and hbd.mapData[data.parent]
-                e.label = ("%s (%s)"):format(e.name,
-                    parent and NameOf(data.parent, parent) or tostring(e.id))
+        -- Retail files one continent name under several map ids at once:
+        -- three Eastern Kingdoms, two Kalimdor, two Dragon Isles and so on,
+        -- each carrying a share of the zones. Listing them raw put every one
+        -- of those names in the picker twice or three times with no way to
+        -- tell which was which. They are merged by name instead, onto the
+        -- lowest id, which is the one the game treats as the real map. Their
+        -- zones are pooled, so nothing filed under a secondary id goes
+        -- missing. MoP Classic has no duplicates and is unaffected.
+        do
+            local canonical = {}
+            for _, c in ipairs(lists.continents) do
+                local first = canonical[c.name]
+                if not first or c.id < first then canonical[c.name] = c.id end
             end
-            byLabel[e.label] = (byLabel[e.label] or 0) + 1
+
+            -- The zones duplicate the same way. Within one continent, two
+            -- maps of the same name are the same place, so the lowest id
+            -- wins and the rest are dropped. Keeping them forced the labels
+            -- down to "Azsuna (1187)", because both copies shared a parent
+            -- and the parent name could not tell them apart either.
+            -- Every zone that reached any copy of this continent, gathered
+            -- before anything is chosen, so picking the lowest id per name is
+            -- a straight comparison rather than a running swap.
+            local pooled = {}
+            for _, c in ipairs(lists.continents) do
+                local target = canonical[c.name]
+                local byZoneName = pooled[target]
+                if not byZoneName then
+                    byZoneName = {}
+                    pooled[target] = byZoneName
+                end
+                for _, e in ipairs(lists.zonesOf[c.id] or {}) do
+                    local best = byZoneName[e.name]
+                    if not best or e.id < best.id then byZoneName[e.name] = e end
+                    -- Every copy points at the merged continent, so a waypoint
+                    -- saved against a map that lost the comparison still opens
+                    -- the pickers on the right continent.
+                    lists.continentOf[e.id] = target
+                end
+            end
+
+            local merged = {}
+            for target, byZoneName in pairs(pooled) do
+                local group = {}
+                for _, e in pairs(byZoneName) do group[#group + 1] = e end
+                merged[target] = group
+            end
+
+            local kept = {}
+            for _, c in ipairs(lists.continents) do
+                if canonical[c.name] == c.id then kept[#kept + 1] = c end
+            end
+            lists.continents = kept
+            lists.zonesOf = merged
+
         end
-        for _, e in ipairs(lists.zones) do
-            if byLabel[e.label] > 1 then
-                e.label = ("%s (%d)"):format(e.name, e.id)
-            end
+
+        -- The label is just the name. The menu only ever shows one continent
+        -- at a time and the merge above left one zone per name inside each,
+        -- so there is nothing left to tell apart. A qualifier here read as
+        -- noise: picking Eastern Kingdoms and then reading "Eversong Woods
+        -- (Eastern Kingdoms)" says nothing the menu has not already said.
+        -- Retail does carry a second Eversong Woods, under Quel'Thalas, but
+        -- that one sits in the Quel'Thalas menu where it is equally obvious.
+        for _, group in pairs(lists.zonesOf) do
+            for _, e in ipairs(group) do e.label = e.name end
         end
 
         local function Less(a, b)
@@ -4137,7 +4249,6 @@ local function BuildEditUI()
             return a.id < b.id
         end
         table.sort(lists.continents, Less)
-        table.sort(lists.zones, Less)
         for _, group in pairs(lists.zonesOf) do table.sort(group, Less) end
 
         mapLists = lists
@@ -4216,29 +4327,62 @@ local function BuildEditUI()
         end
     end)
 
-    UIDropDownMenu_Initialize(factionDropdown, function(self, level)
+    -- Two levels, because the flat version ran off the top and the bottom of
+    -- the screen at once on a character with a full reputation pane. The
+    -- groups are the pane's own expansion headers, so the shape matches what
+    -- the player already knows rather than inventing lettered ranges.
+    UIDropDownMenu_Initialize(factionDropdown, function(self, level, menuList)
         local work = editFrame.work
         if not work then return end
 
-        local none = UIDropDownMenu_CreateInfo()
-        none.text = "None"
-        none.checked = (work.faction == nil)
-        none.func = function()
-            work.faction = nil
-            SyncPickers()
-            CloseDropDownMenus()
-        end
-        UIDropDownMenu_AddButton(none, level)
-
-        for _, name in ipairs(FactionChoices()) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = name
-            info.checked = (work.faction == name)
-            info.func = function()
+        local function pick(name)
+            return function()
                 work.faction = name
                 SyncPickers()
                 CloseDropDownMenus()
             end
+        end
+
+        local order, groups = FactionGroups()
+
+        if level == 1 then
+            local none = UIDropDownMenu_CreateInfo()
+            none.text = "None"
+            none.checked = (work.faction == nil)
+            none.func = pick(nil)
+            UIDropDownMenu_AddButton(none, level)
+
+            for i, name in ipairs(order) do
+                local list = groups[name]
+                if #list > 0 then
+                    local info = UIDropDownMenu_CreateInfo()
+                    info.text = name
+                    info.hasArrow = true
+                    info.notCheckable = true
+                    info.keepShownOnClick = true
+                    info.menuList = i
+                    -- Marks the group holding the current choice, so a
+                    -- waypoint that already has a faction says where to look
+                    -- instead of making the player open every group.
+                    for _, faction in ipairs(list) do
+                        if faction == work.faction then
+                            info.colorCode = "|cff40ff40"
+                            break
+                        end
+                    end
+                    UIDropDownMenu_AddButton(info, level)
+                end
+            end
+            return
+        end
+
+        local list = groups[order[tonumber(menuList) or 0] or ""]
+        if not list then return end
+        for _, name in ipairs(list) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = name
+            info.checked = (work.faction == name)
+            info.func = pick(name)
             UIDropDownMenu_AddButton(info, level)
         end
     end)
@@ -4954,7 +5098,7 @@ local function BuildOptionsWindow()
         "\"Tillers Quartermaster\" becomes Quartermaster.")
 
     local arriveSlider = MakeSlider(optionsFrame, "WayBookOptArrive",
-        "Clear arrow within (yards)", 165, -196, 0, 60, 1,
+        "Clear arrow within (yards)", 165, -201, 0, 60, 1,
         ArriveDistance,
         function(v)
             WayBookDB.arriveDistance = v
@@ -4972,8 +5116,8 @@ local function BuildOptionsWindow()
 
     MakeSectionHeading(optionsFrame, 190, -444, "Sizes")
 
-    -- A stand-in list row, so both sliders can be judged against the thing they
-    -- actually change without looking over at the list. It is built
+    -- A stand-in list row under both sliders, so each can be judged against
+    -- the thing it actually changes without looking over at the list. It is built
     -- from the same pieces a real row uses: the text goes through StyleFont, so
     -- RestyleAll resizes it with everything else, and the badge takes its font
     -- and height from BadgeFont/BadgeHeight exactly as the row badges do.
@@ -4982,7 +5126,13 @@ local function BuildOptionsWindow()
     -- applies BadgeFont before it ever assigns text.
     local previewText = optionsFrame:CreateFontString(nil, "ARTWORK",
         "GameFontNormalSmall")
-    previewText:SetPoint("TOPLEFT", optionsFrame, "TOPLEFT", 200, -472)
+    -- Centred on the window and width-bounded, under both sliders. Anchored
+    -- from the left with no bound, it ran off the right edge of the window on
+    -- Retail, whose default font is wider than MoP Classic's at the same point
+    -- size. A width means a long row wraps inside the window instead.
+    previewText:SetPoint("TOP", optionsFrame, "TOP", 0, -578)
+    previewText:SetWidth(540)
+    previewText:SetJustifyH("CENTER")
     previewText:SetText(K.COLOR_LABEL .. "Auctioneer Stormwind|r  -  " ..
         K.COLOR_COORDS .. "Stormwind City|r  -  " ..
         K.COLOR_COORDS .. "(58.2, 61.4)|r")
@@ -5008,8 +5158,9 @@ local function BuildOptionsWindow()
     previewBadge.text:SetTextColor(HexToRGB(K.COLOR_TAG))
     previewBadge.text:SetText("Auctioneer")
     -- Anchored under the text rather than at a fixed offset, so it slides down
-    -- on its own as the list font grows, the way a real row's badges do.
-    previewBadge:SetPoint("TOPLEFT", previewText, "BOTTOMLEFT", 0, -K.BADGE_ROW_GAP)
+    -- on its own as the list font grows, the way a real row's badges do, and
+    -- stays centred under it.
+    previewBadge:SetPoint("TOP", previewText, "BOTTOM", 0, -K.BADGE_ROW_GAP)
 
     -- Called by both sliders. The list font moves the text through RestyleAll,
     -- which cannot know about the badge, and the tag font moves nothing at all
@@ -5022,7 +5173,7 @@ local function BuildOptionsWindow()
     RefreshPreview()
 
     local fontSlider = MakeSlider(optionsFrame, "WayBookOptFont",
-        "List font size", 230, -534, K.MIN_LIST_FONT_SIZE, K.MAX_LIST_FONT_SIZE, 1,
+        "List font size", 230, -472, K.MIN_LIST_FONT_SIZE, K.MAX_LIST_FONT_SIZE, 1,
         ListFontSize,
         function(v)
             WayBookDB.listFontSize = v
@@ -5032,7 +5183,7 @@ local function BuildOptionsWindow()
         end)
 
     local tagSlider = MakeSlider(optionsFrame, "WayBookOptTagFont",
-        "Tag size", 230, -580, K.MIN_TAG_FONT_SIZE, K.MAX_TAG_FONT_SIZE, 1,
+        "Tag size", 230, -518, K.MIN_TAG_FONT_SIZE, K.MAX_TAG_FONT_SIZE, 1,
         TagFontSize,
         function(v)
             WayBookDB.tagFontSize = v
@@ -5151,8 +5302,8 @@ local function BuildOptionsWindow()
         GameTooltip:AddLine("Open Key Bindings")
         GameTooltip:AddLine(
             "Jumps to the game's key bindings panel. WayBook's four bindings are " ..
-            "under the AddOns heading and none are bound out of the box: toggle " ..
-            "the list, toggle these options, add a waypoint, clear the arrow.",
+            "under their own WayBook heading and none are bound out of the box: " ..
+            "toggle the list, toggle these options, add a waypoint, clear the arrow.",
             1, 1, 1, true)
         GameTooltip:Show()
     end)

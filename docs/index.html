@@ -239,10 +239,10 @@
   </div>
 
   <h3>2.3 Opening it</h3>
-  <p>Four ways in, and they all do the same thing:</p>
+  <p>Three ways open the main window, and a fourth opens Options:</p>
   <ul>
     <li>Type <code>/waybook</code> or <code>/wb</code></li>
-    <li>Click the minimap button</li>
+    <li>Click the minimap button. Right-clicking it opens Options instead.</li>
     <li>Press whatever you bind to "Toggle waypoint list" under Key Bindings</li>
     <li><code>/wb options</code> opens the Options window</li>
   </ul>
@@ -262,10 +262,10 @@
   <p class="lead">Top to bottom, everything on the main list window.</p>
 
   <h3>3.1 Search box</h3>
-  <p>Across the top. Filters as you type against each waypoint's label, zone and note. Covered in full in section 7.1.</p>
+  <p>Across the top. Filters as you type against each waypoint's label, zone, tags and note. Covered in full in section 7.1.</p>
 
   <h3>3.2 Group-by row and the sort arrow</h3>
-  <p>Directly under the search box: <strong>None</strong>, <strong>By Zone</strong>, <strong>By Tag</strong> and <strong>By Faction</strong>, plus an arrow button at the right that flips the sort direction. These are the same settings that live in the Options window, offered here because they are the two you change most. Changing one updates the other immediately.</p>
+  <p>Directly under the search box: <strong>None</strong>, <strong>By Zone</strong>, <strong>By Tag</strong> and <strong>By Faction</strong>, plus an arrow button at the right that flips the sort direction. These are the same settings that live in the Options window, offered here because they are the two you change most. Changing one updates the other immediately. Grouping starts on By Zone, and Restore defaults puts it back there.</p>
   <p>Beside the arrow sit <strong>+</strong> and <strong>&minus;</strong>. One opens every group in the list, the other folds them all down to their headers. They grey out while grouping is set to None, since there is nothing to fold.</p>
 
   <h3>3.3 The list</h3>
@@ -285,10 +285,10 @@
     </tbody>
   </table>
   </div>
-  <p>When grouping is on, each group gets a header row with a colored background band, a count, and a <code>+</code>/<code>-</code> toggle that folds it away. Header colors cycle through a six-color palette.</p>
+  <p>When grouping is on, each group gets a header row with a colored background band, a count, and a <code>+</code>/<code>-</code> toggle that folds it away. Header colors cycle through a six-color palette. Clicking anywhere on a header row folds it, the same as the toggle.</p>
 
   <h3>3.4 The count line</h3>
-  <p>At the bottom. Normally it tells you how many waypoints you have. With something typed in the search box it reads "N of M waypoints match" instead, and if nothing matches it says so directly.</p>
+  <p>Between the group-by row and the list. Normally it tells you how many waypoints you have. With something typed in the search box it reads "N of M waypoints match" instead, and if nothing matches it says so directly.</p>
 
   <h3>3.5 The bottom row</h3>
   <p>Four buttons, left to right: <strong>Add Waypoint</strong>, <strong>Options</strong>, <strong>Save List</strong> and <strong>Clear Arrow</strong>. Options opens the settings window described in section 11.</p>
@@ -333,6 +333,7 @@
   <h3>4.5 The arrow</h3>
   <p>The arrow is a broad gold chevron that turns as you do. The name of where you are going sits above it and the distance below. Drag it anywhere on the screen.</p>
   <p>Two ways to put it away: the <strong>Clear Arrow</strong> button at the bottom of the list, and the <strong>Clear arrow within</strong> slider described in section 8. Neither removes the waypoint.</p>
+  <p>The arrow tints green when you are facing your target and red when it is behind you. It greys out when the target is on another continent.</p>
   <p>The blue row flash and the chime that mark a double-click each have a checkbox in the Options window, <strong>Flash row on activate</strong> and <strong>Play sound on activate</strong>.</p>
 
   <h3>4.6 How your waypoints look on the map</h3>
@@ -341,7 +342,7 @@
 
 <section id="edit">
   <h2 class="sec">5. The Edit Window</h2>
-  <p>Right-click any row. Everything about a waypoint is edited here, and nothing is saved until you click <strong>Save</strong>. <strong>Cancel</strong>, <kbd>Esc</kbd> and the X in the corner all throw your changes away. The <strong>Share</strong> button opens the Share window (section 10.1).</p>
+  <p>Right-click any row. Everything about a waypoint is edited here, and nothing is saved until you click <strong>Save</strong>. <strong>Cancel</strong>, <kbd>Esc</kbd> and the X in the corner all throw your changes away. The <strong>Share</strong> button opens the Share window (section 10.1), and stays greyed out until the waypoint has been saved.</p>
 
   <h3>5.1 Label and note</h3>
   <p>The label is the name shown in the list. The note is free text of any kind, it makes a gold asterisk appear on the row, and the search box reads it.</p>
@@ -355,7 +356,8 @@
   <p>Current tags show as clickable chips. Click one to take it off. Use the dropdown to add any tag you have defined before, or type a new name in the box underneath to create one. The window grows to fit however many chips you end up with.</p>
 
   <h3>5.4 Faction</h3>
-  <p>The <strong>Faction:</strong> dropdown sits to the right of Tags. Its menu opens with <strong>None</strong>, then your own reputation list, plus any faction already saved on one of your waypoints, so a faction that has dropped off the reputation pane stays pickable.</p>
+  <p>The <strong>Faction:</strong> dropdown sits to the right of Tags. Its menu opens with <strong>None</strong>, then one entry for each expansion header in your reputation pane. Each of those opens a submenu holding that expansion's factions. The group that holds the waypoint's current faction is tinted green.</p>
+  <p>Two more groups can appear. <strong>Other</strong> holds factions the reputation pane files under no header. <strong>Already in your book</strong> holds a faction saved on a waypoint that has since left your reputation pane, so it stays pickable.</p>
   <p>The faction is a field of its own and never joins the tag list. Save a waypoint with an NPC targeted and WayBook fills it in from the tooltip (section 6.4).</p>
 
   <h3>5.5 Tabbing</h3>
@@ -370,7 +372,7 @@
   <p>The list cleans itself up. A tag that no waypoint uses any more disappears from the dropdown on its own, so it never fills with things you tried once.</p>
 
   <h3>6.2 Badges</h3>
-  <p>Turn on <strong>Tags</strong> under "Show in the list" and each waypoint's tags appear as small rounded pills under its row. They keep a fixed size regardless of the list font slider.</p>
+  <p>Turn on <strong>Tags</strong> under "Show in the list:" and each waypoint's tags appear as small rounded pills under its row. They keep a fixed size regardless of the list font slider.</p>
 
   <h3>6.3 Grouping by tag</h3>
   <p>Grouping by tag is genuinely many-to-many. A waypoint tagged "Auctioneer, Klaxxi, Quartermaster" appears under all three headers, not just the first one. Anything with no tags at all collects under an "Untagged" header.</p>
@@ -404,7 +406,7 @@
   <h2 class="sec">7. Finding Things</h2>
 
   <h3>7.1 Search</h3>
-  <p>The search box filters as you type, across labels, zones and notes together. Several points worth knowing:</p>
+  <p>The search box filters as you type, across labels, zones, tags and notes together. Several points worth knowing:</p>
   <ul>
     <li>Space-separated words are all required, in any order. <code>bank org</code> and <code>org bank</code> both find the Orgrimmar bank.</li>
     <li>Case is ignored.</li>
@@ -419,7 +421,7 @@
     <thead><tr><th>Mode</th><th>Behavior</th></tr></thead>
     <tbody>
       <tr><td>None</td><td>One flat list.</td></tr>
-      <tr><td>By Zone</td><td>A header per zone. The Zone column greys out, since the header already says it.</td></tr>
+      <tr><td>By Zone</td><td>The default. A header per zone. The Zone column greys out, since the header already says it.</td></tr>
       <tr><td>By Tag</td><td>A header per tag, with waypoints repeating under each tag they carry. Tag badges grey out.</td></tr>
       <tr><td>By Faction</td><td>A header per faction. Anything with no faction collects under "No faction". The Faction column greys out.</td></tr>
     </tbody>
@@ -446,9 +448,9 @@
 
 <section id="visits">
   <h2 class="sec">8. Visit Tracking</h2>
-  <p>WayBook watches your position twice a second while the addon is loaded. Get within 15 yards of one of your waypoints and it records a visit: the count goes up by one and the timestamp updates. You have to leave the area and come back for it to count again, so standing on a spot does not inflate the number, and it does not record while you are on a flight path.</p>
+  <p>WayBook checks your position twice a second, against one waypoint only: the one the arrow is set on. Walking past any other waypoint records nothing.</p>
+  <p>A visit counts when you come within 15 yards of that waypoint, and the count goes up by one and the timestamp updates. Before it can count, you must first have been farther away than 15 yards or the <strong>Clear arrow within</strong> distance, whichever is greater. Standing on a spot therefore does not inflate the number. Nothing records while you are on a flight path.</p>
   <p>Both figures show in the row tooltip, and either can be used as a sort.</p>
-  <p>Separately, the <strong>Clear arrow within</strong> slider drops the arrow once you get that close to whatever it is pointing at. The waypoint itself is never removed by this. Set the slider to 0 to switch the behavior off.</p>
   <div class="note">
     <p><strong>Reaching a waypoint never removes it from your book.</strong> Whether the arrow switches itself off when you get there is set by "Clear arrow within (yards)" in the Options window. Set it to 0 and the arrow stays until you clear it.</p>
   </div>
@@ -457,9 +459,9 @@
 <section id="bar">
   <h2 class="sec">9. The Collapse Bar</h2>
   <p>Optional, off by default, under <strong>Collapse to text bar</strong> in the Options window.</p>
-  <p>With it on, a small draggable bar reading "WayBook" sits on screen and works as a switch. Click it and the main window opens, toward the center of the screen from whichever corner the bar sits nearest. Click it again and the window goes away.</p>
+  <p>With it on, a small draggable bar reading "WayBook" sits on screen and works as a switch. Click it and the main window opens where you last left it, or in the center of the screen if it has no saved position. Click it again and the window goes away.</p>
   <p>The bar keeps its own position, separate from the window's, and stays on screen the whole time rather than appearing and disappearing. Nothing else about how the window behaves changes when this is off.</p>
-  <p>Collapsing is not the same as closing. Any Options, Export, Share or Edit window you have open stays open through a collapse. Closing the main window by hand is what shuts them all.</p>
+  <p>Collapsing is not the same as closing. Any Options, Export, Share or Edit window you have open stays open through a collapse. Closing the main window by hand shuts Options, Export, Share and Edit as well. Waypoint Lists stays open.</p>
 </section>
 
 <section id="share">
@@ -473,18 +475,18 @@
   </div>
 
   <h3>10.2 Export the book</h3>
-  <p><strong>Export Waypoints</strong> in the Options window opens a selectable text dump of your waypoints as <code>/way</code> lines, with notes as comments. It honors the search box, so type something first to export a subset, or clear it for the whole book. Folded groups are included either way.</p>
+  <p><strong>Export Waypoints</strong> in the Options window opens a selectable text dump of your waypoints as <code>/way</code> lines, with notes as comments. A waypoint that has tags also gets a <code>-- Tags:</code> comment line. It honors the search box, so type something first to export a subset, or clear it for the whole book. Folded groups are included either way.</p>
 
   <h3>10.3 Waypoint lists</h3>
   <p>A list is a named set of waypoints you can hand to another WayBook user as a block of text. It suits a quest chain or a run of rare spawns.</p>
   <p>To save and send one:</p>
   <ol>
     <li>In the list, click a row to select it. Shift-click another row to select the range between them.</li>
-    <li>Click <strong>Save List</strong> and type a name.</li>
+    <li>Click <strong>Save List</strong> and answer the prompts. The first asks for a name. If a list with that name already exists, a second asks you to confirm. The last takes an optional comment.</li>
     <li>Click <strong>Waypoint Lists</strong> in the Options window, then click the list. Its text appears in the box, ready to copy.</li>
     <li>Give that text to the other player. Notes and tags travel with it.</li>
   </ol>
-  <p>To bring one in, open <strong>Waypoint Lists</strong>, paste the text into the lower box and click <strong>Import</strong>. A waypoint already sitting at the exact same coordinates is skipped and never overwritten, so your own notes stay as they are.</p>
+  <p>To bring one in, open <strong>Waypoint Lists</strong>, paste the text into the lower box and click <strong>Import</strong>. A waypoint already sitting at the exact same coordinates is skipped and never overwritten, so your own notes stay as they are. If you already have a list with the imported list's name, the import gets a number added to its name and nothing is overwritten.</p>
   <p>WayBook remembers an imported list. Select it in the Waypoint Lists window and click <strong>Delete list and its waypoints</strong> to remove the list and every waypoint the import created. Waypoints you already had are never part of it. The plain <strong>Delete</strong> button removes only the list and leaves its waypoints in your book.</p>
 </section>
 
@@ -498,11 +500,11 @@
     <tbody>
       <tr><td><strong>General</strong></td><td>Two columns of checkboxes. Left: Show minimap button, Clear arrow on login, Use colorblind-friendly colors, Collapse to text bar. Right: Confirm deletions, Flash row on activate, Play sound on activate.</td></tr>
       <tr><td><strong>Clear arrow within (yards)</strong></td><td>One slider, centered under General.</td></tr>
-      <tr><td><strong>Sort by</strong></td><td>Label, Visits, Last visited, Nearest, Faction, and Reverse sort order.</td></tr>
-      <tr><td><strong>Group by</strong></td><td>None, By Zone, By Tag, By Faction.</td></tr>
-      <tr><td><strong>Show in the list</strong></td><td>Label, Zone, Faction, Tags, Coordinates, Visits, Distance.</td></tr>
+      <tr><td><strong>Sort by:</strong></td><td>Label, Visits, Last visited, Nearest, Faction, and Reverse sort order.</td></tr>
+      <tr><td><strong>Group by:</strong></td><td>None, By Zone, By Tag, By Faction.</td></tr>
+      <tr><td><strong>Show in the list:</strong></td><td>Left column: Label, Zone, Tags, Faction. Right column: Coordinates, Visits, Distance.</td></tr>
       <tr><td><strong>Auto-Tagging</strong></td><td>Auto-tag NPCs, with Rare/Elite, Rep faction and Profession under it.</td></tr>
-      <tr><td><strong>Sizes</strong></td><td>A live preview row, the List font size slider and the Tag size slider.</td></tr>
+      <tr><td><strong>Sizes</strong></td><td>The List font size slider, the Tag size slider and a live preview row centered underneath them.</td></tr>
       <tr><td><strong>Buttons</strong></td><td>Export Waypoints, Waypoint Lists, Open Key Bindings, Restore window, Restore defaults. A version and license line sits just above them.</td></tr>
     </tbody>
   </table>
@@ -522,7 +524,6 @@
       <tr><td>Flash row on activate</td><td>On</td><td>Flashes a row blue when a double-click sets the arrow on it.</td></tr>
       <tr><td>Play sound on activate</td><td>On</td><td>Plays a chime when a double-click sets the arrow.</td></tr>
       <tr><td>Show minimap button</td><td>On</td><td>The button that opens WayBook.</td></tr>
-      <tr><td>Reverse sort order</td><td>Off</td><td>Flips the list, groups included.</td></tr>
       <tr><td>Clear arrow on login</td><td>On</td><td>Starts each session with no arrow, whatever it was pointing at when you logged out.</td></tr>
       <tr><td>Confirm deletions</td><td>On</td><td>Asks before the red minus removes a waypoint. Turn it off and the first click deletes, which is quicker when you are clearing out several. Either way the note, tags and visit history go with it and nothing comes back.</td></tr>
       <tr><td>Use colorblind-friendly colors</td><td>Off</td><td>Swaps the group header and badge palette for the Okabe-Ito set, chosen to stay distinguishable under the common forms of color blindness.</td></tr>
@@ -531,14 +532,15 @@
   </table>
   </div>
 
-  <h3>Sort by</h3>
+  <h3>Sort by:</h3>
   <p>Label, Visits, Last visited, Nearest, Faction. Mutually exclusive. See section 7.3.</p>
+  <p><strong>Reverse sort order</strong> sits under this heading too. It is off by default and flips the list, groups included.</p>
 
-  <h3>Group by</h3>
+  <h3>Group by:</h3>
   <p>None, By Zone, By Tag, By Faction. Mutually exclusive. See section 7.2.</p>
 
-  <h3>Show in the list</h3>
-  <p>Label, Zone, Faction, Tags, Coordinates, Visits, Distance. Only Label is on out of the box. Zone greys out while grouping by zone, Tags while grouping by tag and Faction while grouping by faction, in each case because the header already carries the information. Faction is off by default. Turned on, it shows on the row between the zone and the coordinates, and a waypoint with no faction shows nothing there.</p>
+  <h3>Show in the list:</h3>
+  <p>The left column holds Label, Zone, Tags and Faction. The right column holds Coordinates, Visits and Distance. Only Label is on out of the box. Zone greys out while grouping by zone, Tags while grouping by tag and Faction while grouping by faction, in each case because the header already carries the information. Faction is off by default. Turned on, it shows on the row between the zone and the coordinates, and a waypoint with no faction shows nothing there.</p>
   <p>At least one of Label, Zone, Faction, Coordinates, Visits or Distance has to stay on. Clear them all and Label comes back on its own, since a list of blank rows helps nobody. Tags is exempt, being badges rather than a text column.</p>
 
   <h3>Auto-Tagging</h3>
@@ -550,12 +552,12 @@
     <thead><tr><th>Control</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Clear arrow within (yards)</td><td>0 to 60. Drops the arrow once you get this close. 0 turns it off.</td></tr>
-      <tr><td>List font size</td><td>7 to 20, default 10. Affects the waypoint list only, not buttons or checkboxes.</td></tr>
-      <tr><td>Tag size</td><td>5 to 14, default 8. Point size for the tag badges under each row and the same badges in the Edit window. Separate from the list font, so badges can stay smaller than the labels they sit under. The pill grows with the text rather than clipping it.</td></tr>
-      <tr><td>Preview row</td><td>Not a control. A stand-in waypoint row in the Sizes group, above the two sliders, so you can see what each one is doing as you drag it. Its label follows the list font and its badge follows the tag size.</td></tr>
+      <tr><td>List font size</td><td>7 to 23, default 13. Affects the waypoint list only, not buttons or checkboxes.</td></tr>
+      <tr><td>Tag size</td><td>5 to 17, default 11. Point size for the tag badges under each row and the same badges in the Edit window. Separate from the list font, so badges can stay smaller than the labels they sit under. The pill grows with the text rather than clipping it.</td></tr>
+      <tr><td>Preview row</td><td>Not a control. A stand-in waypoint row in the Sizes group, below the two sliders, so you can see what each one is doing as you drag it. Its label follows the list font and its badge follows the tag size.</td></tr>
       <tr><td>Export Waypoints</td><td>Section 10.2.</td></tr>
       <tr><td>Waypoint Lists</td><td>Section 10.3.</td></tr>
-      <tr><td>Open Key Bindings</td><td>Jumps to the game's key bindings panel. WayBook's four bindings are under the AddOns heading and none are bound out of the box.</td></tr>
+      <tr><td>Open Key Bindings</td><td>Jumps to the game's key bindings panel. WayBook's four bindings sit in their own WayBook section and none are bound out of the box.</td></tr>
       <tr><td>Restore window</td><td>Puts the main window back in the middle of the screen at its original size, for when it ends up somewhere unreachable or has been resized awkwardly.</td></tr>
       <tr><td>Restore defaults</td><td>Resets every setting in the Options window. Your notes, tags and tag definitions are left alone.</td></tr>
     </tbody>
@@ -574,6 +576,8 @@
       <tr><td><code>/waybook</code> or <code>/wb</code></td><td>Toggle the main window</td></tr>
       <tr><td><code>/wb options</code> or <code>/wb config</code></td><td>Open or close the Options window</td></tr>
       <tr><td><code>/wb &lt;zone&gt; &lt;x&gt; &lt;y&gt; &lt;title&gt;</code></td><td>Add a waypoint. The zone can be partial and the title is optional. Section 4.2.</td></tr>
+      <tr><td><code>/wb #1234 &lt;x&gt; &lt;y&gt;</code></td><td>Takes a literal map id in place of the zone name, for a map whose name will not resolve.</td></tr>
+      <tr><td><code>/wb Dalaran:Northrend &lt;x&gt; &lt;y&gt;</code></td><td>Picks between zones that share a name by adding the parent zone after a colon.</td></tr>
     </tbody>
   </table>
   </div>
@@ -598,7 +602,7 @@
   <h2 class="sec">13. Recipes</h2>
 
   <h3>A dailies book for one faction</h3>
-  <p>Target each quest giver and press Add Waypoint. The faction arrives on its own. Then set <strong>Sort by: Faction</strong> and turn on <strong>Faction</strong> under "Show in the list" to keep each faction's waypoints together.</p>
+  <p>Target each quest giver and press Add Waypoint. The faction arrives on its own. Then set <strong>Sort by: Faction</strong> and turn on <strong>Faction</strong> under "Show in the list:" to keep each faction's waypoints together.</p>
 
   <h3>A farming route</h3>
   <p>Save every node or spawn point, tag them all with something like "Ghost Iron", then set <strong>Sort by: Nearest</strong> and turn on the Distance column. The list reorders as you move, so the top row is always your next stop.</p>
@@ -639,7 +643,7 @@
   <h2 class="sec">15. About</h2>
   <p>WayBook is open source under the MIT license. The version you are running is shown at the bottom of the Options window, along with the license.</p>
   <p>It runs on Retail, on WoW Forever and on Mists of Pandaria Classic. Forever shares the Retail build.</p>
-  <p>Version 1.29.0 rebuilt the addon from the inside out and has not been run on a live client yet. The version before it was tested on 2026-08-16 against Retail 12.1.0 and MoP Classic 5.5.4.</p>
+  <p>The current version is 1.30.0. It rebuilt the addon from the inside out across two releases, and testing is still going on: Mists of Pandaria Classic has been through it, Retail is part way, and WoW Forever has not been loaded at all. The last version tested end to end was 1.28.0, on 2026-08-16, against Retail 12.1.0 and MoP Classic 5.5.4.</p>
   <p>Bug reports and suggestions go on the addon's CurseForge page.</p>
 </section>
 
