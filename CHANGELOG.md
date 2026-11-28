@@ -2,42 +2,42 @@
 
 ## 1.30.0
 
-Waypoints know which faction they belong to, the settings have a window of their own again, and every piece of text is bigger.
+Faction becomes a field on every waypoint, and the settings move out of the main window.
 
 ### New
 
-- A waypoint carries a **Faction** of its own, picked from a dropdown beside Tags in the Edit window. The menu opens on **None**, then one entry for each expansion header in your reputation pane, and each of those opens a submenu holding that expansion's factions. The group carrying the waypoint's current faction is tinted green, so a waypoint that already has one says where to look instead of making you open every group. **Other** collects the factions your reputation pane files under no header. **Already in your book** holds a faction saved on a waypoint that has since left the pane, so it stays pickable.
-- Saving a waypoint while an NPC is targeted fills that field from the NPC's tooltip. The reputation used to arrive as a tag, where "Stormwind" sat in the list looking like a zone.
-- **Faction** joins Show in the list as a column, Sort by as an order, and Group by as an axis. A waypoint with no faction sits at the bottom of that sort whichever way it runs, and collects under a "No faction" header when grouped.
-- The faction shows on the hover tooltip, under the tags.
+- Waypoints carry a **Faction**, set from a dropdown beside Tags in the Edit window.
+- Saving a waypoint with an NPC targeted fills Faction from the tooltip. It used to arrive as a tag.
+- Faction joins Show in the list, Sort by and Group by. No faction sorts to the bottom either direction, and groups under "No faction".
+- Faction shows on the hover tooltip.
 
 ### Changed
 
-- The tab strip is gone. The main window shows the list and nothing else.
-- An **Options** button sits along the bottom of the list, between Add Waypoint and Save List. It opens a settings window over the top of the list, sized to show everything at once. Escape or its X closes it, and so does closing the list.
-- Everything that was spread across the Options, Sort/Auto-Tag and Display tabs now lives on that one window: General settings and the arrival slider at the top, then Sort by, Group by and Show in the list side by side, then Auto-Tagging next to Sizes.
-- Every label, button and slider title is 3 points larger. A list font size you had already set is carried up by the same 3 points on your first login, so the list keeps its proportions.
+- The tab strip is gone. The main window shows the list only.
+- An **Options** button sits between Add Waypoint and Save List. It opens the settings in a window over the list.
+- Everything from the old Options, Sort/Auto-Tag and Display tabs is on that one window.
+- Labels, buttons and slider titles are 3 points larger. An existing list font size is raised by 3 on first login.
 - "Flash row" and "Play sound" are now "Flash row on activate" and "Play sound on activate".
 - Saved waypoint lists show a bullet before each name.
-- The main window shrinks smaller than it used to, down to 530 by 352. The settings no longer have to fit inside it.
-- The Continent picker lists continents. "All zones" is gone, and with it the hundreds of instance and scenery maps it carried, so the Zone picker is one flat list with no submenus to open. A zone that hangs off another zone rather than straight off its continent is placed by walking up the chain, so it still appears.
-- Picking a different continent sets the Zone to the first one on it.
-- The preview row in Sizes sits below the List font size and Tag size sliders rather than above them, centred on the window.
-- The Open Key Bindings tooltip says the four bindings sit under their own WayBook heading, which is where the game lists them. It used to say AddOns.
+- Minimum window size is 530 by 352, down from the old floor.
+- The Continent picker lists continents only. "All zones" is gone, so the Zone picker is one flat list.
+- Changing continent sets Zone to the first one on it.
+- The Sizes preview row sits below the sliders.
+- The Open Key Bindings tooltip says the bindings are under WayBook, not AddOns.
 
 ### Fixed
 
-- Clicking the resize corner no longer throws the window to the bottom of the screen. It happened on a window that had not been dragged anywhere since login.
-- Slider titles show from the moment the settings open. They used to stay blank, with no handle on the track, until the slider was clicked.
-- Every checkbox and slider in the settings follows its saved value again. One dead entry in the refresh list was stopping the sweep at the first control and leaving the rest showing whatever they were built with.
-- The Continent picker lists each continent once on Retail. Retail files one continent name under several map ids at a time, which put Eastern Kingdoms in the menu three times and Kalimdor twice, with no way to tell which was which. Those entries are merged onto one and their zones pooled, so nothing filed under a secondary id goes missing. MoP Classic never had the duplicates.
-- Zone names read plainly again on Retail. Two maps of the same name under one continent are the same place, and keeping both forced labels down to "Azsuna (1187)", since a parent name could not separate them either. The duplicate is dropped now and the qualifier is gone.
-- The preview row stays inside the settings window on Retail, whose default font is wider than MoP Classic's at the same point size. It used to run off the right edge. A long row wraps inside the window instead.
+- Clicking the resize corner no longer throws the window to the bottom of the screen.
+- Slider titles and handles show as soon as the settings open.
+- Every checkbox and slider follows its saved value.
+- Retail: each continent lists once. Duplicate map ids are merged and their zones pooled.
+- Retail: duplicate zones are dropped, so labels like "Azsuna (1187)" are gone.
+- Retail: the preview row stays inside the settings window.
 
 ### Note for anyone upgrading
 
-- The window size and position reset once on this upgrade, so the new minimum size can take effect. Put it back where you like it.
-- A tag that names one of your reputations moves into the waypoint's Faction field on your first login, and WayBook says how many it moved. A waypoint carrying two such tags is left alone, since picking one of them would be a guess.
+- Window size and position reset once on this upgrade.
+- A tag matching one of your reputations moves into the waypoint's Faction field on first login, and WayBook reports how many moved. A waypoint carrying two such tags is left alone.
 
 ## 1.29.0
 
