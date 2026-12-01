@@ -4408,21 +4408,15 @@ local function BuildEditUI()
         end
     end)
 
-    -- Adds to the working copy only. DefineTag is what puts a name on the
-    -- master list, so it waits for Save along with everything else; the
-    -- existing list is read here only to reuse its spelling of a name that is
-    -- already defined, the same case-insensitive match DefineTag makes.
+    -- Puts the name on the master list straight away, so it is there for other
+    -- waypoints even if this one is cancelled. DefineTag reuses the existing
+    -- spelling of a name already defined. A name no waypoint ends up carrying
+    -- is swept off the list by the next PruneUnusedTagDefinitions.
     local function AddNewTag()
         local work = editFrame.work
         if not work then return end
-        local name = (newBox:GetText() or ""):match("^%s*(.-)%s*$")
-        if name ~= "" then
-            for _, existing in ipairs(TagDefinitions()) do
-                if existing:lower() == name:lower() then
-                    name = existing
-                    break
-                end
-            end
+        local name = DefineTag(newBox:GetText())
+        if name then
             local have = false
             for _, t in ipairs(work.tags) do
                 if t:lower() == name:lower() then
