@@ -1,5 +1,11 @@
 # WayBook changelog
 
+## 1.30.1
+
+### Fixed
+
+- Put a newly defined tag on the master list when it is added. Previously, newly added tags didn't save unless the entry was saved.
+
 ## 1.30.0
 
 Faction becomes a field on every waypoint, and the settings move out of the main window.
