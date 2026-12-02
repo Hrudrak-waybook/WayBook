@@ -1,20 +1,21 @@
 # WayBook — feature ideas
 
-> All eight were built on 2026-11-23 and ship in 1.29.0. Nothing below is
-> outstanding. It is kept as the record of what was decided and why, since the
-> reasoning behind the TomTom divorce and the list format is not recoverable
-> from the code.
+> Ideas 1 to 8 were built on 2026-11-23 and ship in 1.29.0. Idea 9 was built on
+> 2026-12-01 and ships in 1.30.2. Built ideas are kept as the record of what was
+> decided and why, since the reasoning behind the TomTom divorce and the list
+> format is not recoverable from the code.
 
-Specced, not built. Standalone operation leads the list because it changes three
-of the other four features, and answers one of them outright.
+Line references in the Built section are to the code as it stood when each idea
+was specced, so they no longer match the current file. They are to `WayBook.lua`
+unless they name another file. TomTom references are to `..\AddOns\TomTom\`,
+where the installed copies differ by client: `_retail_` runs v4.3.8 and
+`_classic_` and `_forever_` run v4.4.1 with a different file layout. `TomTom.lua`
+and `TomTom_*.lua` references below are to the 4.3.8 copy; `modules/poi.lua` is
+4.4.1.
 
-Line references are to `WayBook.lua` unless they name another file. TomTom
-references are to `..\AddOns\TomTom\`, where the installed copies differ by
-client: `_retail_` runs v4.3.8 and `_classic_` and `_forever_` run v4.4.1 with a
-different file layout. `TomTom.lua` and `TomTom_*.lua` references below are to
-the 4.3.8 copy; `modules/poi.lua` is 4.4.1.
+## Built
 
-## Walls the game puts up
+### Walls the game puts up
 
 An addon cannot write a file. Anything that leaves WayBook leaves through an
 EditBox the user selects and copies with Ctrl+C, which is exactly what the
@@ -27,14 +28,14 @@ order of magnitude is certain: two or three waypoints per message, not twenty.
 
 ---
 
-## 1. Stand on its own, with no TomTom dependency
+### 1. Stand on its own, with no TomTom dependency
 
 Yes, this is doable, and the dependency is thinner than it looks. TomTom's entire
 geographic layer is a wrapper over HereBeDragons, and WayBook already uses
 HereBeDragons directly for zone names (lines 28 and 618), borrowed from TomTom's
 embedded copy. One piece has to be genuinely built: the arrow.
 
-### What WayBook asks TomTom for today
+#### What WayBook asks TomTom for today
 
 | Concern | TomTom API in use | Standalone replacement |
 |---|---|---|
@@ -53,7 +54,7 @@ embedded copy. One piece has to be genuinely built: the arrow.
 Most rows on that table are a handful of lines, and several of them delete more
 code than they add.
 
-### Libraries to embed
+#### Libraries to embed
 
 LibStub, CallbackHandler-1.0, HereBeDragons-2.0, HereBeDragons-Pins-2.0 and
 HereBeDragons-Migrate. Roughly 1,700 lines, all of it library code that nobody
@@ -73,7 +74,7 @@ at all, so if that gap matters, ask the author before shipping.
 TomTom itself is off limits for copying. Its TOC says All Rights Reserved, so
 none of its code or art can come across.
 
-### The arrow
+#### The arrow
 
 This is the only part that has to be built rather than wired up. TomTom's arrow
 runs 644 lines with another 529 in themes, and most of that is theme switching,
@@ -112,7 +113,7 @@ own capability check treats it as Retail and Forever only (modules/poi.lua:24).
 An arrow has to exist for MoP regardless, so the native path would be a second
 code path rather than a saving.
 
-### What going standalone buys
+#### What going standalone buys
 
 No hard dependency. Install WayBook and it works.
 
@@ -131,7 +132,7 @@ Arrival and clear distance become ordinary WayBook settings, instead of values
 frozen onto individual TomTom waypoints to avoid disturbing a profile other
 addons share (see the `ApplyKeepOnArrivalToOwnWaypoints` comment at line 998).
 
-### What it costs
+#### What it costs
 
 Existing waypoints live in TomTom's SavedVariables. A one-time import reads
 `TomTom.waypointprofile` on the first load after the upgrade and takes everything
@@ -147,7 +148,7 @@ would no longer appear in TomTom's list or drive TomTom's arrow.
 
 Three clients to test rather than one code path to trust.
 
-### Decided shape
+#### Decided shape
 
 Settled on 2026-11-21. The two addons part company completely.
 
@@ -187,7 +188,7 @@ chat does nothing, because nothing owns that slash command any more.
 WayBook waypoints between WayBook users. It is not a TomTom import tool and does
 not try to parse `/way` lines.
 
-### Still open
+#### Still open
 
 Nothing. Settled on 2026-11-22: `/way` is TomTom's command and WayBook does not
 register it. WayBook takes the same arguments on its own `/wb` instead, which is
@@ -195,7 +196,7 @@ idea 6.
 
 ---
 
-## 2. Export and import sets of waypoints
+### 2. Export and import sets of waypoints
 
 Share a set of locations with another player. Quest chain routes, farming
 circuits, a rare spawn loop. The whole content of each waypoint travels: label,
@@ -203,7 +204,7 @@ note, tags, coordinates.
 
 Standalone changes this feature a lot, so the awkward parts are split out below.
 
-### Selecting
+#### Selecting
 
 Unaffected by the standalone question.
 
@@ -228,7 +229,7 @@ selected, or shown only when something is.
 Selection has to survive a refresh, because the distance ticker fires one every
 second (line 2033). It should probably clear when the window closes.
 
-### The format
+#### The format
 
 Carry the map ID as a number, in TomTom's `#1234` style, rather than a zone name.
 TomTom's own exporter does this (TomTom_Paste.lua:169) and the reason is
@@ -250,7 +251,7 @@ WB1N A lift up from the lower terrace
 WB1T Quest Giver, Klaxxi
 ```
 
-### Saving it
+#### Saving it
 
 "Save List" can mean two different things, and both are worth having.
 
@@ -264,7 +265,7 @@ file or a forum post. `BuildExportUI` (line 2389) is this window already, built
 on `InputScrollFrameTemplate`, and extending it to take a selection beats
 building a second one.
 
-### Sending it over chat
+#### Sending it over chat
 
 A list of any size will not fit in one message. Either drop chat sending for
 lists and keep it per waypoint, where it already works, or chunk across several
@@ -276,7 +277,7 @@ characters, ship a short string. That means bundling LibDeflate and a base64 or
 base91 encoder, and it makes the string unreadable so nobody can eyeball or
 hand-edit a list. Plain text is longer and friendlier.
 
-### Importing
+#### Importing
 
 Straightforward, now that WayBook owns its own store. Parse the lines, create
 waypoints in WayBook's own table with fresh ids, attach notes and tags, place the
@@ -298,7 +299,7 @@ TomTom keys a waypoint at full float precision (`GetKeyArgs`, TomTom.lua:267),
 which the `%.1f` export (line 781) could never round-trip. None of them apply to
 WayBook's own store.
 
-### Open questions
+#### Open questions
 
 Settled on 2026-11-22:
 
@@ -329,7 +330,7 @@ Settled on 2026-11-23:
 
 ---
 
-## 3. Double-click to set the arrow
+### 3. Double-click to set the arrow
 
 Today the row's `OnClick` sets the arrow on a plain left click (line 1944). The
 change adds an `OnDoubleClick` handler and takes `ActivateWaypoint` out of
@@ -352,7 +353,7 @@ a stored timestamp.
 The hover tooltip spells out the click rules in four lines (1932-1936) and needs
 rewording. Right-click to Edit and the red minus are untouched.
 
-### Decided shape
+#### Decided shape
 
 Settled on 2026-11-22. A plain left click selects the row. Shift-click extends
 the selection, double-click sets the arrow, right-click opens Edit. Selection is
@@ -361,7 +362,7 @@ gesture set rather than inventing separate ones.
 
 ---
 
-## 4. Feedback when a waypoint is set
+### 4. Feedback when a waypoint is set
 
 The mechanism already exists and is wired to only one caller. `StartFlash(uid)`
 (line 2075) blinks a row light gold three times at 0.25s intervals, and only
@@ -391,7 +392,7 @@ Owning the arrow opens a second option: the arrow itself could acknowledge the
 new target, a brief pulse as it swings onto the new heading. The row flash is
 still the cheaper answer and the one the user is looking at when they click.
 
-### Decided shape
+#### Decided shape
 
 Settled on 2026-11-22. Both a flash and a sound, both on by default, each with
 its own checkbox in Options so either can be turned off. The flash is blue, to
@@ -403,7 +404,7 @@ Still open:
 
 ---
 
-## 5. TomTom's removal options and WayBook waypoints
+### 5. TomTom's removal options and WayBook waypoints
 
 Answered, and standalone makes it moot. Recorded because it stays true for as
 long as TomTom owns the store, and because the orphaned data it describes is
@@ -434,12 +435,12 @@ to import, so it gets dropped as the import runs. Beyond that, nothing in this
 section survives the divorce, because TomTom will no longer hold anything WayBook
 cares about.
 
-## 6. Add a waypoint from the command line
+### 6. Add a waypoint from the command line
 
 `/wb Duskwood 17.0 54.8 Night Watch Guard #3` creates the waypoint and files it
 in the book like any other. Feasible on all three clients with no TomTom code.
 
-### Resolving the zone name
+#### Resolving the zone name
 
 `hbd.mapData` carries `name`, `mapType` and `parent` for every map HereBeDragons
 knows (HereBeDragons-2.0.lua:192). TomTom builds its whole `NameToMapId` table
@@ -459,7 +460,7 @@ Four behaviours worth copying from `ResolveZone` (TomTom.lua:1469):
 - **Decimal separator normalising** (TomTom.lua:1454-1455). A line pasted from a
   comma-locale client otherwise fails outright.
 
-### Parsing the line
+#### Parsing the line
 
 The handler lowercases the entire message today (line 4568), which would flatten
 the title. That has to stop.
@@ -475,19 +476,19 @@ This is the first waypoint WayBook creates somewhere you are not standing.
 `ActivateWaypoint` (line 1027) already refuses gracefully when the arrow cannot
 reach a target on another continent, so nothing downstream needs changing.
 
-### Open
+#### Open
 
 1. Should WayBook also register `/way`, yielding when TomTom is installed? With
    TomTom gone a pasted `/way` line is an unknown command, so without this there
    is no paste path at all, only retyping the line as `/wb`.
 
-## 7. Zone and continent pickers in the Edit window
+### 7. Zone and continent pickers in the Edit window
 
 The same `hbd.mapData` table gives the tree. Maps typed
 `Enum.UIMapType.Continent` fill the top picker; every map whose `parent` is the
 chosen continent and whose `mapType` is `Zone` fills the second. No extra data.
 
-### What has to change
+#### What has to change
 
 `MoveWaypoint` (line 1126) reuses `m` from the existing waypoint, so a typed
 coordinate can only move a point inside the zone it was made in. The set-position
@@ -504,11 +505,11 @@ Continents do not partition the world cleanly. Some zones parent to another zone
 rather than to a continent, and instance maps sit outside the tree altogether. An
 "All zones" entry in the continent picker keeps those reachable.
 
-## 8. Add waypoint should not create one until it is saved
+### 8. Add waypoint should not create one until it is saved
 
 Clicking Add and then backing out should leave nothing behind.
 
-### Decided shape
+#### Decided shape
 
 Settled on 2026-11-22. Add reads your position, hands the numbers to the window,
 and nothing is written anywhere until Save is clicked. Cancel discards. The
@@ -517,7 +518,7 @@ window gets Save and Cancel buttons and stops committing as you type.
 The same applies to editing an existing waypoint. Open it, change what you like,
 Save writes it and Cancel leaves it alone. One behaviour, not two.
 
-### Why it commits live today
+#### Why it commits live today
 
 Only because TomTom's waypoint key is built from the title and coordinates, so a
 rename or a move has to remove the waypoint and add it back
@@ -531,7 +532,7 @@ The divorce removes the reason. Once WayBook owns its own ids, a title or
 coordinate change is an in-place field update, so there is no key to chase and
 nothing has to be written early.
 
-### What the change touches
+#### What the change touches
 
 The window holds a working copy: title, note, coordinates, map ID and the tag
 list. Save applies the lot in one pass, the way the target path already applies
@@ -547,3 +548,37 @@ Scope: only the no-target branch opens the window. `AddTargetWaypoint` prompts
 when there is no target (line 1549); with a target it saves, tags, prints and
 closes without opening anything (lines 1580-1600). That path stays as it is,
 since the target supplies the title and there is nothing to fill in.
+
+---
+
+### 9. Pin tooltips show the note and the tags
+
+Added 2026-11-30. Hovering a pin on the world map or the minimap should show the
+waypoint's note and its tags under the name, not the name alone.
+
+Half of it is already there. `ShowPinTooltip` (line 296) prints the title and
+then the note in grey wrapped text (lines 300-303), so the note is covered and
+only the tags are missing.
+
+#### What has to change
+
+`GetTags` is defined at line 566, well below `ShowPinTooltip` at 296, so it
+needs adding to the forward-declaration line at 183 alongside `GetNote`.
+
+One line per pin, tags joined with ", " after the note. The list tab renders tags
+as coloured badges; a tooltip line cannot, so plain text it is.
+
+`StoreSetTitle` (line 406) already re-shows an open tooltip so a rename lands
+live. Editing a note or toggling a tag should do the same, or the open tooltip
+keeps the old text until the mouse leaves and comes back.
+
+Order the tags the way the stored list holds them, which is the order the Edit
+window's picker wrote them.
+
+Nothing to show means no line, not an empty one.
+
+---
+
+## Not Built
+
+None.
