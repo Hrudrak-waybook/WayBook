@@ -334,7 +334,10 @@ local function PlacePins(wp, set)
         return
     end
     pins:AddMinimapIconMap(PIN_REF, set.mini, wp[1], wp[2], wp[3], true, true)
-    pins:AddWorldMapIconMap(PIN_REF, set.world, wp[1], wp[2], wp[3])
+    -- OpenMap draws its stitched map on the world map, where the library shows
+    -- only pins flagged for it. Without OpenMap the pins stay on their own zone.
+    local showFlag = OpenMapAPI and HBD_PINS_WORLDMAP_SHOW_WORLD or nil
+    pins:AddWorldMapIconMap(PIN_REF, set.world, wp[1], wp[2], wp[3], showFlag)
 end
 
 local function UnplacePins(set)
