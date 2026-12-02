@@ -178,9 +178,10 @@ local refreshPending = false
 
 -- Forward declarations for things defined later that earlier code reaches into.
 local Toggle, ToggleOptions, RestyleAll, RefreshOptions, PromptDelete, PromptShare, PromptEdit
--- These four are called by code above their definitions: the store refreshes
--- the list and reads notes for pin tooltips, and deleting has to drop the arrow.
-local QueueRefresh, GetNote, StartWatching, ClearArrow
+-- These are called by code above their definitions: the store refreshes the
+-- list and reads notes and tags for pin tooltips, and deleting has to drop the
+-- arrow.
+local QueueRefresh, GetNote, GetTags, StartWatching, ClearArrow
 
 -- The waypoint the arrow is currently pointing at, set wherever the arrow is
 -- set or cleared. Declared up here because renaming needs to read it.
@@ -301,7 +302,21 @@ local function ShowPinTooltip(icon)
     GameTooltip:AddLine(wp.title or "Waypoint")
     local note = GetNote(wp)
     if note then GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
+    local tags = GetTags(wp)
+    if #tags > 0 then
+        GameTooltip:AddLine(table.concat(tags, ", "), HexToRGB(K.COLOR_TAG))
+    end
     GameTooltip:Show()
+end
+
+-- Re-shows a pin's tooltip that is already open, so a change to the name, note
+-- or tags shows without moving the mouse off and back on.
+local function RefreshPinTooltip(wp)
+    local set = pinsById[wp.id]
+    if not set then return end
+    for _, icon in pairs(set) do
+        if GameTooltip:IsOwned(icon) then ShowPinTooltip(icon) end
+    end
 end
 
 local function AcquirePin(texture, size)
@@ -408,14 +423,7 @@ end
 
 local function StoreSetTitle(wp, title)
     wp.title = title
-    -- The tooltip text is read when it opens, so one that is already showing
-    -- would keep the old name until the mouse left and came back.
-    local set = pinsById[wp.id]
-    if set then
-        for _, icon in pairs(set) do
-            if GameTooltip:IsOwned(icon) then ShowPinTooltip(icon) end
-        end
-    end
+    RefreshPinTooltip(wp)
     QueueRefresh()
     return wp
 end
@@ -487,6 +495,7 @@ local function SetNote(uid, text)
     WayBookDB.notes = WayBookDB.notes or {}
     text = (text or ""):match("^%s*(.-)%s*$")
     WayBookDB.notes[key] = (text ~= "") and text or nil
+    RefreshPinTooltip(uid)
 end
 
 --------------------------------------------------------------------------
@@ -586,7 +595,7 @@ end
 
 -- Returns a fresh copy every time, so a caller mutating the result (the tag
 -- picker's checkboxes do) can never corrupt the saved list by accident.
-local function GetTags(uid)
+function GetTags(uid)
     local key = NoteKey(uid)
     if not key then return {} end
     local tags = WayBookDB and WayBookDB.tags and WayBookDB.tags[key]
@@ -611,10 +620,11 @@ local function SetTags(uid, tags)
     end
     if #copy == 0 then
         WayBookDB.tags[key] = nil
-        return
+    else
+        table.sort(copy, TagSortLess)
+        WayBookDB.tags[key] = copy
     end
-    table.sort(copy, TagSortLess)
-    WayBookDB.tags[key] = copy
+    RefreshPinTooltip(uid)
 end
 
 local function HasTag(uid, tagName)

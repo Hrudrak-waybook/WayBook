@@ -1,5 +1,23 @@
 # WayBook changelog
 
+## 1.30.2
+
+### New
+
+- Map and minimap pin tooltips show the waypoint's tags.
+
+### Fixed
+
+- Waypoint pins stay on the world map when OpenMap is installed.
+- Every tag a waypoint carries appears in the Add existing tag list.
+- A waypoint can no longer carry the same tag twice in different capitalization.
+- The Add existing tag list no longer offers a tag the waypoint already has in different capitalization.
+
+### Changed
+
+- Commas in a new tag name become spaces.
+- Tag names are limited to 40 characters, including tags from imported lists.
+
 ## 1.30.1
 
 ### Fixed
