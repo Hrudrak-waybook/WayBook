@@ -501,17 +501,40 @@ end
 
 local function TagSortLess(a, b) return a:lower() < b:lower() end
 
+-- The Edit window's new-tag box allows this many letters. Names from other
+-- sources are cut to the same length.
+K.TAG_MAX_LETTERS = 40
+
+-- A comma separates tags in a shared list and in the tooltip, so one inside a
+-- name becomes a space. Runs of spaces close up to one. The length cut counts
+-- letters rather than bytes, so it never splits an accented character.
+local function NormalizeTagName(name)
+    name = (tostring(name or ""):gsub(",", " "):gsub("%s+", " "))
+    name = name:match("^%s*(.-)%s*$")
+    if #name > K.TAG_MAX_LETTERS then
+        local letters = {}
+        for ch in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            if #letters == K.TAG_MAX_LETTERS then break end
+            letters[#letters + 1] = ch
+        end
+        name = table.concat(letters):match("^(.-)%s*$")
+    end
+    return name
+end
+
 -- Case-insensitive de-dup, so typing "klaxxi" after "Klaxxi" already exists
 -- reuses it rather than creating a second, differently-cased entry. Whichever
--- casing was defined first is the one that sticks.
+-- casing was defined first is the one that sticks. An older name that still
+-- holds a comma matches its comma-free form, so it is reused too.
 local function DefineTag(name)
-    name = (name or ""):match("^%s*(.-)%s*$")
-    if name == "" then return nil end
+    name = NormalizeTagName(name)
+    if name == "" or not WayBookDB then return nil end
 
     WayBookDB.tagDefinitions = WayBookDB.tagDefinitions or {}
     local defs = WayBookDB.tagDefinitions
+    local key = name:lower()
     for _, existing in ipairs(defs) do
-        if existing:lower() == name:lower() then return existing end
+        if NormalizeTagName(existing):lower() == key then return existing end
     end
 
     defs[#defs + 1] = name
@@ -519,46 +542,43 @@ local function DefineTag(name)
     return name
 end
 
--- Only prunes the master list a new waypoint could pick from. Waypoints that
--- already carry this tag keep it - scrubbing every one of them back out
--- would be a second, much more surprising action bundled into "delete this
--- from the picker".
-local function RemoveTagDefinition(name)
-    local defs = WayBookDB and WayBookDB.tagDefinitions
-    if not defs then return end
-    for i, existing in ipairs(defs) do
-        if existing == name then
-            table.remove(defs, i)
-            return
-        end
-    end
-end
-
--- Tags accumulate cruft fast during testing (define one, use it once, forget
--- about it) with nothing that ever cleaned it back up - RemoveTagDefinition
--- above existed but nothing called it. Sweeps the master list down to only
--- names at least one current waypoint still carries. Safe to call any time
--- the picker list and actual usage might have drifted apart. It is wired into
--- ToggleTag and DeleteWaypoint, the two actions that can leave a tag unused,
--- and not into SetTags itself.
+-- Rebuilds the master list from the tags waypoints actually carry. A name no
+-- waypoint carries is dropped. A name a waypoint carries that the list lacks
+-- is added, so the picker always offers every tag in use. Where two waypoints
+-- carry the same name in different cases, the list keeps the spelling it
+-- already had.
 local function PruneUnusedTagDefinitions()
-    local defs = WayBookDB and WayBookDB.tagDefinitions
-    if not defs or not next(defs) then return end
+    if not WayBookDB then return end
 
     local used = {}
-    if WayBookDB.tags then
-        for _, tags in pairs(WayBookDB.tags) do
-            for _, t in ipairs(tags) do used[t] = true end
+    for _, tags in pairs(WayBookDB.tags or {}) do
+        if type(tags) == "table" then
+            for _, t in ipairs(tags) do
+                if type(t) == "string" and t ~= "" then used[t] = true end
+            end
         end
     end
 
-    local stale = {}
-    for _, name in ipairs(defs) do
-        if not used[name] then stale[#stale + 1] = name end
+    local kept, have = {}, {}
+    for _, name in ipairs(WayBookDB.tagDefinitions or {}) do
+        if used[name] and not have[name:lower()] then
+            have[name:lower()] = true
+            kept[#kept + 1] = name
+        end
     end
-    for _, name in ipairs(stale) do
-        RemoveTagDefinition(name)
+
+    local missing = {}
+    for name in pairs(used) do missing[#missing + 1] = name end
+    table.sort(missing)
+    for _, name in ipairs(missing) do
+        if not have[name:lower()] then
+            have[name:lower()] = true
+            kept[#kept + 1] = name
+        end
     end
+
+    table.sort(kept, TagSortLess)
+    WayBookDB.tagDefinitions = kept
 end
 
 -- Returns a fresh copy every time, so a caller mutating the result (the tag
@@ -573,16 +593,23 @@ local function GetTags(uid)
     return copy
 end
 
+-- Drops empty names and any name already in the list in another case, so a
+-- waypoint never carries one tag twice.
 local function SetTags(uid, tags)
     local key = NoteKey(uid)
     if not key then return end
     WayBookDB.tags = WayBookDB.tags or {}
-    if not tags or #tags == 0 then
+    local copy, seen = {}, {}
+    for _, t in ipairs(tags or {}) do
+        if type(t) == "string" and t ~= "" and not seen[t:lower()] then
+            seen[t:lower()] = true
+            copy[#copy + 1] = t
+        end
+    end
+    if #copy == 0 then
         WayBookDB.tags[key] = nil
         return
     end
-    local copy = {}
-    for _, t in ipairs(tags) do copy[#copy + 1] = t end
     table.sort(copy, TagSortLess)
     WayBookDB.tags[key] = copy
 end
@@ -1946,7 +1973,7 @@ local function AddTargetWaypoint()
         local applied = {}
         for _, tagName in ipairs(autoTags) do
             local canonical = DefineTag(tagName)
-            if canonical then
+            if canonical and not HasTag(uid, canonical) then
                 ToggleTag(uid, canonical, true)
                 applied[#applied + 1] = canonical
             end
@@ -3994,7 +4021,7 @@ local function BuildEditUI()
     local newBox = CreateFrame("EditBox", "WayBookEditNewTagBox", editFrame, "InputBoxTemplate")
     newBox:SetAutoFocus(false)
     newBox:SetSize(240, 24)
-    newBox:SetMaxLetters(40)
+    newBox:SetMaxLetters(K.TAG_MAX_LETTERS)
 
     local addBtn = CreateFrame("Button", nil, editFrame, "UIPanelButtonTemplate")
     addBtn:SetSize(84, 26)
@@ -4391,9 +4418,9 @@ local function BuildEditUI()
         local work = editFrame.work
         if not work then return end
         local assigned = {}
-        for _, t in ipairs(work.tags) do assigned[t] = true end
+        for _, t in ipairs(work.tags) do assigned[t:lower()] = true end
         for _, tagName in ipairs(TagDefinitions()) do
-            if not assigned[tagName] then
+            if not assigned[tagName:lower()] then
                 local info = UIDropDownMenu_CreateInfo()
                 info.text = tagName
                 info.notCheckable = true
